@@ -48,7 +48,7 @@ export default async function Today() {
           <span className={`fig ${a.debrief.neutral ? "" : a.debrief.ok ? "go" : "warn"}`}>{a.debrief.headline}</span>
           <span className="num">{a.debrief.did.km.toFixed(1)} km at {fmtPace(a.debrief.did.pace)}/km{a.debrief.did.hr ? ` · ${a.debrief.did.hr} bpm` : ""}
             {ranToday?.strides ? ` + ${ranToday.strides.n}× strides` : ""}</span>
-          {[...a.debrief.change, ...a.debrief.keep].slice(0, 1).map(x => <span key={x.text} className="small muted">{x.text}</span>)}
+          {[...a.debrief.change, ...a.debrief.notes, ...a.debrief.keep].slice(0, 1).map(x => <span key={x.text} className="small muted">{x.text}</span>)}
           <Link href={`/runs/${v.latest!.id}`}>Debrief ›</Link>
           <div className="rest-hero">
             <dl className="reads">

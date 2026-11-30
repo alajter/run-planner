@@ -1,7 +1,7 @@
 "use client";
 // The interactive bits: sync, ignore, login and settings forms.
 import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
-import { changePassphrase, login, saveSettings, saveTimeZone, saveToken, setIgnored, syncNow, testToken } from "./actions";
+import { changePassphrase, login, saveSettings, saveTimeZone, saveToken, setIgnored, setTreadmill, syncNow, testToken } from "./actions";
 
 export function SyncButton() {
   const [pending, start] = useTransition();
@@ -12,6 +12,12 @@ export function IgnoreButton({ id, ignored }: { id: number; ignored: boolean }) 
   const [pending, start] = useTransition();
   return <button className="btn" disabled={pending} onClick={() => start(() => setIgnored(id, !ignored))}>
     {ignored ? "Count this run again" : "Ignore this run"}</button>;
+}
+
+export function TreadmillButton({ id, treadmill }: { id: number; treadmill: boolean }) {
+  const [pending, start] = useTransition();
+  return <button className="btn" disabled={pending} onClick={() => start(() => setTreadmill(id, !treadmill))}>
+    {treadmill ? "Not a treadmill run" : "This was on a treadmill"}</button>;
 }
 
 export function LoginForm() {

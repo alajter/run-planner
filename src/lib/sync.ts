@@ -61,8 +61,11 @@ export async function sync(opts: { full?: boolean; analyzeLimit?: number } = {})
       const a: RDetail = det.activity ?? det;
       const an = analyze(a.streams ?? {});
       const cad = a.cadence != null ? a.cadence * (a.cadence_display_factor || 1) : null;
-      await run(`UPDATE runs SET trimp=?, cadence=?, decoupling=?, temp=?, analysis=?, analyzed_at=? WHERE id=?`,
-        [a.trimp, cad, a.aerobic_decoupling_pace, a.temperature, JSON.stringify(an), new Date().toISOString(), id]);
+      // recorded without GPS: a treadmill (or indoor) run
+      const avail = a.streams_meta?.available;
+      const indoor = avail ? (avail.includes("latitude") ? 0 : 1) : null;
+      await run(`UPDATE runs SET trimp=?, cadence=?, decoupling=?, temp=?, indoor=?, analysis=?, analyzed_at=? WHERE id=?`,
+        [a.trimp, cad, a.aerobic_decoupling_pace, a.temperature, indoor, JSON.stringify(an), new Date().toISOString(), id]);
       res.analyzed++;
     } catch (e) {
       res.errors.push(`analyze ${id}: ${(e as Error).message}`);

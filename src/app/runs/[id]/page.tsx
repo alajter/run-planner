@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { runView } from "@/lib/views";
 import { fmtPace, fmtTime } from "@/lib/engine/zones";
 import { dateShort, KIND } from "../../ui";
-import { IgnoreButton } from "../../client";
+import { IgnoreButton, TreadmillButton } from "../../client";
 import { Trace } from "../../charts";
 
 export const dynamic = "force-dynamic";
@@ -26,14 +26,14 @@ export default async function Run({ params }: { params: Promise<{ id: string }> 
       </section>
 
       <section className="card stack">
-        <h2>The run</h2>
+        <div className="between"><h2>The run</h2>{v.treadmill && <span className="tag">treadmill{v.treadmillAuto ? " · no GPS" : ""}</span>}</div>
         <dl className="reads">
           <div><dt>{d.did.easyPart ? "Easy run" : "Run"}</dt><dd className="num">{d.did.km.toFixed(2)} km · {fmtTime(d.did.sec)} · {fmtPace(d.did.pace)}/km{d.did.hr ? ` · ${d.did.hr} bpm` : ""}{d.did.cadence ? ` · ${d.did.cadence} spm` : ""}</dd></div>
           {st && <div><dt>{st.n}× strides</dt><dd className="num">{st.km.toFixed(2)} km · {fmtTime(st.sec)} with the walk-backs{st.pace ? ` · strides at ${fmtPace(st.pace)}/km` : ""}</dd></div>}
           {st && <div><dt>Whole</dt><dd className="num muted">{r.km.toFixed(2)} km · {fmtTime(r.sec)}</dd></div>}
-          {d.bpk && <div><dt>Beats per km</dt><dd><span className="num">{d.bpk}</span>{d.bpkMedian ? <span className="muted"> · your 6-week median {d.bpkMedian}</span> : null}</dd></div>}
+          {d.bpk && <div><dt>Beats per km</dt><dd><span className="num">{d.bpk}</span>{d.bpkMedian ? <span className="muted"> · your 6-week median at this pace {d.bpkMedian}</span> : null}</dd></div>}
           {r.vo2 && <div><dt>VO₂max</dt><dd className="num">{r.vo2.toFixed(1)}</dd></div>}
-          {d.did.decoupling != null && <div><dt>HR drift</dt><dd className="num">{d.did.decoupling} %</dd></div>}
+          {!v.treadmill && d.did.decoupling != null && <div><dt>HR drift</dt><dd className="num">{d.did.decoupling} %</dd></div>}
         </dl>
       </section>
 
@@ -56,12 +56,13 @@ export default async function Run({ params }: { params: Promise<{ id: string }> 
         {v.cut != null && <span className="small muted">·st: the km holds strides, so its pace and beats aren&apos;t easy running.</span>}
       </section>}
 
-      {(d.keep.length > 0 || d.change.length > 0) && <section className="card stack">
-        {d.keep.length > 0 && <><h2>Keep</h2>{d.keep.map(x => <span key={x.text}>· {x.text}</span>)}</>}
+      {(d.keep.length > 0 || d.change.length > 0 || d.notes.length > 0) && <section className="card stack">
+        {d.notes.length > 0 && d.notes.map(x => <span key={x.text} className="muted">{x.text}</span>)}
+        {d.keep.length > 0 && <><h2 className={d.notes.length ? "mt-2" : undefined}>Keep</h2>{d.keep.map(x => <span key={x.text}>· {x.text}</span>)}</>}
         {d.change.length > 0 && <><h2 className="mt-2">Change</h2>{d.change.map(x => <span key={x.text}>· {x.text}</span>)}</>}
       </section>}
 
-      <div><IgnoreButton id={r.id} ignored={v.ignored} /></div>
+      <div className="row"><TreadmillButton id={r.id} treadmill={v.treadmill} /><IgnoreButton id={r.id} ignored={v.ignored} /></div>
     </main>
   );
 }

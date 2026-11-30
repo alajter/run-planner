@@ -42,7 +42,7 @@ Before this, I used Sparing Horse, a self-hosted planner built on Runalyze, in m
 
 - **Today**: the session, readiness (a 0–100 score from sleep, HRV, resting HR and yesterday's load, ported from run-coach), this week, the race prediction. Once today's run is in: its debrief, and Runalyze's rest days to balanced form (fitness minus fatigue back to zero) against the days to the next run.
 - **Plan**: every week to race day, each sized from what was actually run.
-- **Runs**: the log with beats per km; each run's debrief (an easy run that ends with strides is judged on its easy part). In the heat, 26 °C or more, or 20 °C or more with any part of the run between 11:00 and 15:00, a run up to 5 bpm over the easy ceiling reads "A touch hard: the heat", not as a warning (thresholds: my choice, untuned).
+- **Runs**: the log with beats per km; each run's debrief (an easy run that ends with strides is judged on its easy part). A treadmill run (recorded without GPS, or marked on the run page) gets no pacing, heart-rate drift, beats-per-km or cadence judgement, and is left out of the VO₂max mean and the progress figures that read pace. Beats per km and cadence are compared only with runs within 10 % of the same pace (my choice). In the heat, 26 °C or more, or 20 °C or more with any part of the run between 11:00 and 15:00, a run up to 5 bpm over the easy ceiling reads "A touch hard: the heat", not as a warning (thresholds: my choice, untuned).
 - **Progress**: beats per km, VO₂max, weekly km, Runalyze's fitness and prediction.
 
 ## The plan's rules (`src/lib/engine/plan.ts`, `load.ts`, `zones.ts`)

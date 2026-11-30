@@ -23,13 +23,15 @@ export async function settings() {
   return { plan: { ...DEFAULT_SETTINGS, ...plan, race: { ...DEFAULT_SETTINGS.race, ...plan.race } }, profile };
 }
 
-type DbRun = Omit<RunRow, "analysis"> & { analysis: string | null; title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null };
-const toRun = (r: DbRun): RunRow & { title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null } =>
-  ({ ...r, analysis: r.analysis ? (JSON.parse(r.analysis) as Analysis) : null });
+type DbRun = Omit<RunRow, "analysis" | "treadmill"> & { analysis: string | null; title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null;
+  indoor: number | null; treadmill_set: number | null };
+// a treadmill run: set by hand on the run page, else recorded without GPS
+const toRun = ({ indoor, treadmill_set, ...r }: DbRun): RunRow & { title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null } =>
+  ({ ...r, treadmill: (treadmill_set ?? indoor) === 1, analysis: r.analysis ? (JSON.parse(r.analysis) as Analysis) : null });
 
 export async function runs(from?: string) {
   const rows = await all<DbRun>(
-    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, analysis FROM runs
+    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, indoor, treadmill_set, analysis FROM runs
      WHERE ignored=0 ${from ? "AND date>=?" : ""} ORDER BY date DESC, datetime DESC`, from ? [from] : []);
   return rows.map(toRun);
 }
@@ -140,9 +142,10 @@ export async function progressMetrics(t: string, easyCeiling: number): Promise<M
   const inRange = (from: string, to: string) => rs.filter(r => r.date >= from && r.date <= to);
   const easy = (r: typeof rs[number]) => { const d = did(r); return d.hr != null && d.hr <= easyCeiling + 3; };
   const vals: Record<Metric["key"], (xs: typeof rs) => number[]> = {
-    bpk: xs => xs.filter(easy).map(bpk).filter((x): x is number => x != null),
-    vo2: xs => xs.map(r => r.vo2).filter((x): x is number => x != null),
-    cadence: xs => xs.filter(easy).map(r => did(r).cadence).filter((x): x is number => x != null),
+    // treadmill runs are left out of the three that read pace: the watch's indoor pace isn't the run's
+    bpk: xs => xs.filter(r => easy(r) && !r.treadmill).map(bpk).filter((x): x is number => x != null),
+    vo2: xs => xs.filter(r => !r.treadmill).map(r => r.vo2).filter((x): x is number => x != null),
+    cadence: xs => xs.filter(r => easy(r) && !r.treadmill).map(r => did(r).cadence).filter((x): x is number => x != null),
     long: xs => xs.map(r => r.km),
   };
   const meta: [Metric["key"], string, string, Metric["better"], number, string, number, string][] = [
@@ -192,7 +195,7 @@ export async function todayView() {
   const rhr = await marker("rhr"), sleep = await marker("sleep");
   const rhrAvg = await one<{ v: number | null }>("SELECT AVG(value) AS v FROM markers WHERE kind='rhr' AND date>=?", [addDays(t, -6)]);
   // VO₂max: Runalyze's effective value, and the mean of the last 10 runs now and 4 weeks ago
-  const withVo2 = (await runs(addDays(t, -150))).filter(r => r.vo2).reverse();
+  const withVo2 = (await runs(addDays(t, -150))).filter(r => r.vo2 && !r.treadmill).reverse();   // a treadmill run's VO₂max reads its indoor pace
   const mean10 = (upto: string) => { const xs = withVo2.filter(r => r.date <= upto).slice(-10); return xs.length ? xs.reduce((a, r) => a + r.vo2!, 0) / xs.length : null; };
   const vNow = mean10(t), vThen = mean10(addDays(t, -28));
   const vo2 = { effective: snap?.calc.effectiveVO2max ?? null, last10: vNow, change: vNow != null && vThen != null ? vNow - vThen : null };
@@ -236,7 +239,7 @@ export async function runsView(month?: string) {
 
 export async function runView(id: number) {
   const { plan: s, profile } = await settings();
-  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, analysis, ignored FROM runs WHERE id=?`, [id]);
+  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, indoor, treadmill_set, analysis, ignored FROM runs WHERE id=?`, [id]);
   if (!r) return null;
   const run = toRun(r);
   const weeks = await plannedWeeks(s, await runs(addDays(s.blockStart, -35)), today(), await loadInput(today()));
@@ -244,7 +247,8 @@ export async function runView(id: number) {
   const asked = weeks.flatMap(w => matchWeek(w, by, today())).find(x => x.ran?.id === run.id || (!x.ran && x.date === run.date)) ?? null;
   const recent = (await runs(addDays(run.date, -42))).filter(x => x.date < run.date && x.km >= 4);
   const ceiling = hrZones(profile.lthr).easyCeiling;
-  return { run, asked, debrief: debrief(run, asked, ceiling, recent), easyCeiling: ceiling, ignored: !!r.ignored, ...traces(run.analysis) };
+  return { run, asked, debrief: debrief(run, asked, ceiling, recent), easyCeiling: ceiling, ignored: !!r.ignored,
+    treadmill: run.treadmill ?? false, treadmillAuto: r.treadmill_set == null && r.indoor === 1, ...traces(run.analysis) };
 }
 
 /** Pace, HR and beats per km over the run (300 m rolling, so a GPS wobble doesn't spike the line), and km splits. */

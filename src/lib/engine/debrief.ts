@@ -8,15 +8,18 @@ export interface RunRow {
   id: number; date: string; km: number; sec: number; hr: number | null; cadence: number | null;
   decoupling: number | null; temp: number | null; vo2: number | null; analysis: Analysis | null;
   datetime?: string | null;   // local start, "YYYY-MM-DD HH:MM…"
+  treadmill?: boolean;        // its km splits come from the watch, not the road: no drift or split judgement
 }
 export interface Did { km: number; sec: number; pace: number; hr: number | null; cadence: number | null; decoupling: number | null; easyPart: boolean }
 export interface Check { label: string; asked: string; did: string; ok: boolean; word: string }
 export interface Line { text: string }
-export interface Debrief { headline: string; ok: boolean; neutral: boolean; did: Did; checks: Check[]; keep: Line[]; change: Line[]; bpk: number | null; bpkMedian: number | null }
+export interface Debrief { headline: string; ok: boolean; neutral: boolean; did: Did; checks: Check[]; keep: Line[]; change: Line[]; notes: Line[]; bpk: number | null; bpkMedian: number | null }
 
 export const KM_TOL = 0.10;
 export const BPK_MIN_KM = 4;
 const EVEN = 3, FADE = 5, DC_OK = 5, DC_HIGH = 10, EFF = 2, CAD = 4;
+/** Beats per km and cadence both change with pace, so a run is compared only with runs within 10 % of its pace (my choice). */
+export const PACE_SIM = 0.10, PACE_MIN_RUNS = 3;
 export const HOT = 26, SUN_MIN = 20, SUN_FROM = 11, SUN_TO = 15, HEAT_SLACK = 5;
 
 /** Hot enough to lift heart rate: 26 °C or more, or 20 °C or more in the midday sun (any part of the run in 11:00–15:00). */
@@ -62,29 +65,37 @@ export function debrief(r: RunRow, asked: Session | null, easyCeiling: number, r
     const ok = d.hr <= easyCeiling;
     checks.push({ label: "Effort", asked: `≤ ${easyCeiling} bpm`, did: `${d.hr} bpm`, ok, word: ok ? "easy, as asked" : "harder than asked" });
   }
-  const keep: Line[] = [], change: Line[] = [];
-  const h = r.analysis?.easy?.halves;
+  const keep: Line[] = [], change: Line[] = [], notes: Line[] = [];
+  if (r.treadmill) notes.push({ text: "Treadmill run: indoors the watch can't measure pace km by km, so pacing, heart-rate drift, beats per km and cadence aren't judged." });
+  const h = r.treadmill ? null : r.analysis?.easy?.halves;
   if (h && d.km >= BPK_MIN_KM) {
     const delta = (100 * (h[1] - h[0])) / h[0];
     if (Math.abs(delta) <= EVEN) keep.push({ text: `Even pacing: ${fmtPace(h[0])} then ${fmtPace(h[1])}/km.` });
     else if (delta < 0) keep.push({ text: `Negative split: the second half ${Math.abs(delta).toFixed(0)} % faster.` });
     else if (delta >= FADE) change.push({ text: `The run faded: the second half ${delta.toFixed(0)} % slower. Start slower next time.` });
   }
-  if (d.decoupling != null && d.km >= BPK_MIN_KM) {
+  if (!r.treadmill && d.decoupling != null && d.km >= BPK_MIN_KM) {
     if (d.decoupling < DC_OK) keep.push({ text: `Heart rate held steady against pace: ${d.decoupling} % drift.` });
     else if (d.decoupling >= DC_HIGH) change.push({ text: `Heart rate drifted ${d.decoupling} % against pace: this distance is at the edge of your base.` });
   }
   if (easyKind && d.hr && d.hr > easyCeiling) change.push({ text: `Average ${d.hr} bpm, ${d.hr - easyCeiling} over the easy ceiling. Run by heart rate, not pace.` });
+  // compared only with outdoor runs at a similar pace: a slower run takes more beats per km and fewer steps a minute
+  const outdoor = recent.filter(x => !x.treadmill && did(x).pace > 0);
+  const similar = d.pace > 0 ? outdoor.filter(x => Math.abs(did(x).pace - d.pace) / d.pace <= PACE_SIM) : [];
+  const usualPace = median(outdoor.map(x => did(x).pace));
+  const comparable = !r.treadmill && similar.length >= PACE_MIN_RUNS;
+  if (!r.treadmill && !comparable && usualPace && d.pace > 0 && Math.abs(d.pace - usualPace) / usualPace > PACE_SIM)
+    notes.push({ text: `${fmtPace(d.pace)}/km, ${d.pace > usualPace ? "slower" : "faster"} than your usual ${fmtPace(usualPace)}: beats per km and cadence change with pace, so they aren't compared with your other runs.` });
   const b = bpk(r);
-  const med = median(recent.map(bpk).filter((x): x is number => x != null));
+  const med = comparable ? median(similar.map(bpk).filter((x): x is number => x != null)) : null;
   if (b && med) {
     const pct = (100 * (b - med)) / med;
-    if (pct <= -EFF) keep.push({ text: `More running per heartbeat: ${b} beats a km, ${Math.abs(pct).toFixed(0)} % under your recent median (${med}).` });
-    else if (pct >= EFF) change.push({ text: `Each km cost more beats than usual: ${b}, ${pct.toFixed(0)} % over your recent median (${med}). Heat, sleep or tiredness show here first.` });
+    if (pct <= -EFF) keep.push({ text: `More running per heartbeat: ${b} beats a km, ${Math.abs(pct).toFixed(0)} % under your recent median at this pace (${med}).` });
+    else if (pct >= EFF) change.push({ text: `Each km cost more beats than usual: ${b}, ${pct.toFixed(0)} % over your recent median at this pace (${med}). Heat, sleep or tiredness show here first.` });
   }
-  const cmed = median(recent.map(x => did(x).cadence).filter((x): x is number => x != null));
+  const cmed = comparable ? median(similar.map(x => did(x).cadence).filter((x): x is number => x != null)) : null;
   if (d.cadence && cmed && Math.abs(d.cadence - cmed) >= CAD)
-    (d.cadence > cmed ? keep : change).push({ text: `Cadence ${d.cadence} spm, ${d.cadence > cmed ? "higher" : "lower"} than your usual ${cmed}.` });
+    (d.cadence > cmed ? keep : change).push({ text: `Cadence ${d.cadence} spm, ${d.cadence > cmed ? "higher" : "lower"} than your usual ${cmed} at this pace.` });
   const hot = heat(r);
   if (hot) change.push({ text: hot === "hot"
     ? `${r.temp}°C: warm enough to lift heart rate a few beats at the same pace.`
@@ -95,5 +106,5 @@ export function debrief(r: RunRow, asked: Session | null, easyCeiling: number, r
   if (heatOnly) change.unshift(...change.splice(change.findIndex(x => x.text.includes("°C")), 1));
   const ok = failed.length === 0 || heatOnly;
   const headline = !asked ? "Extra run" : heatOnly ? "A touch hard: the heat" : ok ? "As asked" : failed.map(c => c.word).join(" · ");
-  return { headline: headline[0].toUpperCase() + headline.slice(1), ok, neutral: heatOnly, did: d, checks, keep, change, bpk: b, bpkMedian: med };
+  return { headline: headline[0].toUpperCase() + headline.slice(1), ok, neutral: heatOnly, did: d, checks, keep, change, notes, bpk: b, bpkMedian: med };
 }
