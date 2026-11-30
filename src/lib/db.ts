@@ -39,9 +39,20 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sync_log (at TEXT PRIMARY KEY, ok INTEGER NOT NULL, summary TEXT)`,
 ];
 
+// columns added after a table was first made: [table, column, type]
+const COLUMNS: [string, string, string][] = [
+  ["runs", "indoor", "INTEGER"],          // 1: recorded without GPS (a treadmill), from the sync
+  ["runs", "treadmill_set", "INTEGER"],   // 1 or 0: set by hand on the run page, over the sync's guess
+];
+
 export async function ready(): Promise<Client> {
   const c = db();
-  if (!migrated) migrated = c.batch(SCHEMA, "write").then(() => undefined);
+  if (!migrated) migrated = c.batch(SCHEMA, "write").then(async () => {
+    for (const [t, col, type] of COLUMNS) {
+      const has = (await c.execute(`PRAGMA table_info(${t})`)).rows.some(r => r.name === col);
+      if (!has) await c.execute(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
+    }
+  });
   await migrated;
   return c;
 }

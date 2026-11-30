@@ -1,5 +1,5 @@
 "use server";
-// Everything the app writes: login, settings, a manual sync, ignoring a run.
+// Everything the app writes: login, settings, a manual sync, ignoring a run, marking a treadmill run.
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -28,6 +28,12 @@ export async function logout() {
 
 export async function syncNow() {
   if (process.env.DEMO !== "1") await sync();   // the demo has no Runalyze account to sync from
+  revalidatePath("/", "layout");
+}
+
+/** Mark a run as on a treadmill (or not), over the sync's guess. */
+export async function setTreadmill(id: number, treadmill: boolean) {
+  await run("UPDATE runs SET treadmill_set=? WHERE id=?", [treadmill ? 1 : 0, id]);
   revalidatePath("/", "layout");
 }
 
