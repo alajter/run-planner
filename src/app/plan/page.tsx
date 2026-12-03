@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { planView } from "@/lib/views";
+import { planView, settings } from "@/lib/views";
 import { RULES } from "@/lib/engine/plan";
 import { dateShort, DayLine, Limits } from "../ui";
 import { WeekBars } from "../charts";
@@ -8,10 +8,13 @@ export const dynamic = "force-dynamic";
 
 export default async function Plan() {
   const v = await planView();
+  const { raceSaved } = await settings();
   const peak = Math.max(...v.weeks.map(w => w.km));
   return (
     <main>
       <div className="top"><h1>Plan · {v.settings.race.label}</h1><Link href="/settings">Settings</Link></div>
+      {!raceSaved && <section className="card stack"><span>This is the example race. <Link href="/settings">Set your race in Settings</Link>:
+        until then the plan isn&apos;t yours, and no day is kept as asked.</span></section>}
       <section className="card stack">
         <div className="between"><h2>Planned and run</h2><span className="small muted"><span className="num">{Math.round((v.progress.ranKm - v.progress.stridesKm) * 10) / 10} of {v.progress.askedKm} km</span> asked so far</span></div>
         <WeekBars weeks={v.weeks.map(w => ({ start: w.start, planned: w.km, ran: w.past || w.current ? w.ranKm : null, long: w.longKm,

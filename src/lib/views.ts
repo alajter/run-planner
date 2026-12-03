@@ -18,9 +18,11 @@ export const DEFAULT_PROFILE: Profile = { lthr: 171 };
 
 export async function settings() {
   await timeZone();
-  const plan = await getSetting<PlanSettings>("plan", DEFAULT_SETTINGS);
+  const stored = await getSetting<PlanSettings | null>("plan", null);
+  const plan = stored ?? DEFAULT_SETTINGS;
   const profile = await getSetting<Profile>("profile", DEFAULT_PROFILE);
-  return { plan: { ...DEFAULT_SETTINGS, ...plan, race: { ...DEFAULT_SETTINGS.race, ...plan.race } }, profile };
+  // raceSaved: false while the plan is still the built-in example race
+  return { plan: { ...DEFAULT_SETTINGS, ...plan, race: { ...DEFAULT_SETTINGS.race, ...plan.race } }, profile, raceSaved: !!stored };
 }
 
 type DbRun = Omit<RunRow, "analysis" | "treadmill"> & { analysis: string | null; title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null;
