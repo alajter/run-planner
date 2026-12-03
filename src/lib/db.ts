@@ -4,13 +4,17 @@ import { createClient, type Client, type InValue } from "@libsql/client";
 let client: Client | null = null;
 let migrated: Promise<void> | null = null;
 
+/** The database to use. RUN_PLANNER_DB_URL and RUN_PLANNER_DB_TOKEN come first: Vercel's Turso integration
+ *  can point TURSO_DATABASE_URL at a fresh branch for every deployment, and variables it didn't create are
+ *  left alone. Then the Turso names, then a local file. */
+export function dbTarget(): { url: string; authToken?: string } {
+  const own = process.env.RUN_PLANNER_DB_URL;
+  if (own) return { url: own, authToken: process.env.RUN_PLANNER_DB_TOKEN };
+  return { url: process.env.TURSO_DATABASE_URL || "file:local.db", authToken: process.env.TURSO_AUTH_TOKEN };
+}
+
 export function db(): Client {
-  if (!client) {
-    client = createClient({
-      url: process.env.TURSO_DATABASE_URL || "file:local.db",
-      authToken: process.env.TURSO_AUTH_TOKEN,
-    });
-  }
+  if (!client) client = createClient(dbTarget());
   return client;
 }
 

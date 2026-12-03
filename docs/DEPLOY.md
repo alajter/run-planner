@@ -27,6 +27,12 @@ Settings → Environment Variables: the app reads `TURSO_DATABASE_URL` and `TURS
 those names if the integration used others. If you go this way, skip the CLI steps below and take the two values from
 Vercel for step 4.
 
+**If the data seems to vanish after a deploy.** The integration can give every deployment its own branch of the
+database (named `dpl-…` in Turso), so each deploy starts from an empty copy and what the app saves never reaches the
+main database. Settings → Server shows which one the app is reading. The fix: add `RUN_PLANNER_DB_URL` and
+`RUN_PLANNER_DB_TOKEN` in Vercel → Settings → Environment Variables (Production), with the main database's URL and
+token, and redeploy. The app reads those first, and the integration leaves variables it didn't create alone.
+
 Why a database and not JSON files: on Vercel the app runs as serverless functions whose disk is temporary and not
 shared, so a file written by the nightly sync would be gone by the next request.
 

@@ -4,6 +4,8 @@ import { rmSync } from "node:fs";
 
 process.env.TURSO_DATABASE_URL = "file:demo.db";
 process.env.TURSO_AUTH_TOKEN = "";
+process.env.RUN_PLANNER_DB_URL = "file:demo.db";
+process.env.RUN_PLANNER_DB_TOKEN = "";
 
 async function main() {
   for (const f of ["demo.db", "demo.db-journal"]) rmSync(f, { force: true });

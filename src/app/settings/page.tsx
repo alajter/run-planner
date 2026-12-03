@@ -1,4 +1,5 @@
 import { settings } from "@/lib/views";
+import { dbTarget } from "@/lib/db";
 import { lastSync } from "@/lib/sync";
 import { passphraseSource, runalyzeToken, timeZone, type Source } from "@/lib/secrets";
 import { PassphraseForm, SettingsForm, TimeZoneForm, TokenForm } from "../client";
@@ -14,7 +15,7 @@ export default async function Settings() {
   const tok = await runalyzeToken();
   const pass = await passphraseSource();
   const tz = await timeZone();
-  const db = process.env.TURSO_DATABASE_URL;
+  const { url: db } = dbTarget();
   const set = (v?: string, min = 1) => ((v ?? "").length >= min ? "set" : "missing");
   return (
     <main>
@@ -45,7 +46,7 @@ export default async function Settings() {
       <section className="card stack small">
         <h2>Server (set in Vercel, not here)</h2>
         <dl className="reads">
-          <div><dt>Database</dt><dd>{db ? `Turso · ${new URL(db.replace(/^libsql:/, "https:")).host}` : "local file (development)"}</dd></div>
+          <div><dt>Database</dt><dd>{db.startsWith("file:") ? "local file (development)" : `Turso · ${new URL(db.replace(/^libsql:/, "https:")).host}`}</dd></div>
           <div><dt>Session secret</dt><dd>{set(process.env.SESSION_SECRET, 32)}</dd></div>
           <div><dt>Cron secret</dt><dd>{set(process.env.CRON_SECRET, 16)}</dd></div>
         </dl>
