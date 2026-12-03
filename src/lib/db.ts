@@ -8,9 +8,15 @@ let migrated: Promise<void> | null = null;
  *  can point TURSO_DATABASE_URL at a fresh branch for every deployment, and variables it didn't create are
  *  left alone. Then the Turso names, then a local file. */
 export function dbTarget(): { url: string; authToken?: string } {
-  const own = process.env.RUN_PLANNER_DB_URL;
-  if (own) return { url: own, authToken: process.env.RUN_PLANNER_DB_TOKEN };
-  return { url: process.env.TURSO_DATABASE_URL || "file:local.db", authToken: process.env.TURSO_AUTH_TOKEN };
+  const own = env("RUN_PLANNER_DB_URL");
+  if (own) return { url: own, authToken: env("RUN_PLANNER_DB_TOKEN") };
+  return { url: env("TURSO_DATABASE_URL") || "file:local.db", authToken: env("TURSO_AUTH_TOKEN") };
+}
+
+/** A variable as pasted: values copied from a .env file often keep their quotes, and those break the URL. */
+function env(name: string): string | undefined {
+  const v = process.env[name]?.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+  return v || undefined;
 }
 
 export function db(): Client {
