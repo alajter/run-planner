@@ -55,14 +55,18 @@ const COLUMNS: [string, string, string][] = [
   ["runs", "treadmill_set", "INTEGER"],   // 1 or 0: set by hand on the run page, over the sync's guess
 ];
 
+/** Create the tables and add any later columns: safe to run on any database, any number of times. */
+export async function applySchema(c: Client) {
+  await c.batch(SCHEMA, "write");
+  for (const [t, col, type] of COLUMNS) {
+    const has = (await c.execute(`PRAGMA table_info(${t})`)).rows.some(r => r.name === col);
+    if (!has) await c.execute(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
+  }
+}
+
 export async function ready(): Promise<Client> {
   const c = db();
-  if (!migrated) migrated = c.batch(SCHEMA, "write").then(async () => {
-    for (const [t, col, type] of COLUMNS) {
-      const has = (await c.execute(`PRAGMA table_info(${t})`)).rows.some(r => r.name === col);
-      if (!has) await c.execute(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
-    }
-  });
+  if (!migrated) migrated = applySchema(c);
   await migrated;
   return c;
 }

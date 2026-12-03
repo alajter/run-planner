@@ -89,7 +89,9 @@ network (`./run.sh --sync` pulls from Runalyze first). It is plain http, so keep
 ## Deploy (free)
 
 Vercel (Hobby) for the app and the daily sync, Turso (free) for the database. Step by step, with the
-environment variables and the first sync: [docs/DEPLOY.md](docs/DEPLOY.md).
+environment variables and the first sync: [docs/DEPLOY.md](docs/DEPLOY.md). Already using it on your machine?
+`npm run migrate` moves everything to the deployed database, including what a sync can't bring back: your race and
+limits, the runs you marked ignored or treadmill, and the days already asked.
 
 ## The series
 

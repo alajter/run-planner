@@ -10,6 +10,7 @@
     "sync": "tsx --env-file=.env.local --conditions=react-server scripts/sync.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "plan": "tsx --env-file=.env.local --conditions=react-server scripts/plan.ts",
     "demo": "tsx scripts/demo.ts && DEMO=1 RUN_PLANNER_DB_URL=file:demo.db TURSO_DATABASE_URL=file:demo.db next dev -p 3200"
   },
