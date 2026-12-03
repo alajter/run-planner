@@ -1,8 +1,10 @@
 // The plan as it was asked. The engine re-plans from the runs every time, but a day that has come
 // keeps the session it had: it is saved ("frozen") the first time its day arrives, and from then on
 // that saved session is what the run is judged against. Days still ahead follow the engine.
+// Nothing is frozen until a race has been saved in Settings: before that the plan is the built-in example,
+// and freezing it would leave the example's sessions on the real calendar for good.
 import "server-only";
-import { all, run } from "./db";
+import { all, one, run } from "./db";
 import { buildPlan, rnd, type LoadInput, type PlanSettings, type RunDay, type Session, type Week } from "./engine/plan";
 import { addDays } from "./dates";
 
@@ -18,7 +20,8 @@ export async function plannedWeeks(s: PlanSettings, runs: RunDay[], t: string, l
   for (const r of rows) { const k = weekOf(r.date); if (k && r.date > (lastStored.get(k) ?? "")) lastStored.set(k, r.date); }
   // freeze what has come and isn't saved yet: a day after the week's last frozen day, up to today
   const fresh: Row[] = [];
-  for (const w of weeks) for (const x of w.sessions) {
+  const raceSaved = !!(await one("SELECT 1 AS x FROM settings WHERE key='plan'"));
+  if (raceSaved) for (const w of weeks) for (const x of w.sessions) {
     if (x.date <= t && x.date > (lastStored.get(w.start) ?? "")) {
       fresh.push({ date: x.date, kind: x.kind, km: x.km, strides: x.strides ? 1 : 0, note: x.note ?? null, week: w.start });
     }
