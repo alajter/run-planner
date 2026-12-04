@@ -35,13 +35,14 @@ Before this, I used Sparing Horse, a self-hosted planner built on Runalyze, in m
 
 - **Rules instead of AI.** The plan is plain code with the rules in one table below. Each week shows every limit it was checked against and which one set its size.
 - **The plan follows what was run.** Weeks already run are read from Runalyze, not from the plan, so a missed or short week lowers the next ones.
-- **Narrow on purpose.** One race, one runner, four tabs. No chat, no video analysis, no strength library.
+- **Narrow on purpose.** One race, one runner, five tabs. No chat, no video analysis, no strength library.
 - **Free to run.** Vercel Hobby for the app and one daily sync, Turso for the database.
 
 ## What it shows
 
 - **Today**: the session, readiness (a 0–100 score from sleep, HRV, resting HR and yesterday's load, ported from run-coach), this week, the race prediction. Once today's run is in: its debrief, and Runalyze's rest days to balanced form (fitness minus fatigue back to zero) against the days to the next run.
 - **Plan**: every week to race day, each sized from what was actually run.
+- **Race**: how to run the race itself. The course (heights from a past run on it, read from Runalyze) is cut into blocks: a held-back start, steady stretches, climbs, descents and a pushed finish. Each block gets a pace at even effort (each 1 % of grade up costs about 3.3 % of pace, down gives back about 1.8 %; the rule of thumb behind grade-adjusted pace), a heart-rate ceiling from LTHR (start 90 %, steady and descents 95 %, climbs 100 %, none at the finish: my choices) and a line on how to run it. Planned for your goal time or Runalyze's prediction, with splits every 5 km and a gel every N minutes (a gel due on a climb moves to its foot).
 - **Runs**: the log with beats per km; each run's debrief (an easy run that ends with strides is judged on its easy part). A treadmill run (recorded without GPS, or marked on the run page) gets no pacing, heart-rate drift, beats-per-km or cadence judgement, and is left out of the VO₂max mean and the progress figures that read pace. Beats per km and cadence are compared only with runs within 10 % of the same pace (my choice). In the heat, 26 °C or more, or 20 °C or more with any part of the run between 11:00 and 15:00, a run up to 5 bpm over the easy ceiling reads "A touch hard: the heat", not as a warning (thresholds: my choice, untuned).
 - **Progress**: beats per km, VO₂max, weekly km, Runalyze's fitness and prediction.
 

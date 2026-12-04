@@ -64,7 +64,7 @@ label { display: grid; gap: var(--sp-1); font-size: var(--fs-s); color: var(--mu
 
 nav.tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--surface); border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom);
 }
 nav.tabs a {
   text-decoration: none; text-align: center; padding: var(--sp-3) 0; font-size: var(--fs-s); color: var(--muted);
@@ -174,3 +174,13 @@ dl.pstats dt { font-size: var(--fs-s); color: var(--muted); }
 dl.pstats dd { margin: 0; }
 dl.pstats .unit { font-size: var(--fs-s); color: var(--muted); }
 .gauge-row > svg { flex: none; }
+
+/* race day: km labels under the course, and the blocks */
+.km-ticks { position: relative; height: 18px; }
+.km-ticks > span { position: absolute; top: 0; transform: translateX(-50%); }
+.block { display: grid; gap: var(--sp-1); }
+.block .pace { font-size: var(--fs-fig); font-weight: var(--w-medium); line-height: 1.1; }
+.row.end { align-items: flex-end; }
+.seg > a.segl { text-decoration: none; color: var(--muted); padding: var(--sp-2) var(--sp-4); min-height: 40px; display: inline-flex; align-items: center; }
+.seg > a.segl + a.segl { border-left: 1px solid var(--line); }
+.seg > a.segl.on { background: var(--text); color: var(--bg); }

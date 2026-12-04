@@ -10,6 +10,7 @@ import type { LoadInput } from "./engine/plan";
 import { bpk, debrief, did, type RunRow } from "./engine/debrief";
 import { fmtTime, hrZones, paceZones, parseTime, type Paces } from "./engine/zones";
 import type { Analysis } from "./analysis";
+import { racePlan, type Course } from "./engine/race";
 import type { RCalculations, RPrognosis } from "./runalyze";
 import { timeZone } from "./secrets";
 
@@ -303,4 +304,29 @@ export async function progressView() {
     .map(x => ({ date: x.date, calc: JSON.parse(x.calc) as RCalculations, pred: racePrediction(x.prognosis ? JSON.parse(x.prognosis) : null, s.race.km) }));
   const { profile } = await settings();
   return { points, smooth, weeks, snaps, race: s.race, target: parseTime(s.race.target), metrics: await progressMetrics(t, hrZones(profile.lthr).easyCeiling) };
+}
+
+/** Race day: the gel rhythm and the course, kept in settings. */
+export interface RaceDay { gelEvery: number }
+export const DEFAULT_RACE_DAY: RaceDay = { gelEvery: 30 };
+
+export async function raceView(by: "goal" | "predicted") {
+  const t = today();
+  const { plan: s, profile } = await settings();
+  const rd = { ...DEFAULT_RACE_DAY, ...(await getSetting<Partial<RaceDay>>("raceday", {})) };
+  const course = await getSetting<Course | null>("course", null);
+  const snap = await snapshot();
+  const goal = parseTime(s.race.target);
+  const predicted = racePrediction(snap?.prognosis ?? null, s.race.km);
+  const target = by === "predicted" && predicted ? predicted : goal ?? predicted ?? 7200;
+  // runs long enough to have been this race, outdoors: one can lend its hills to the plan
+  const candidates = await all<{ id: number; date: string; title: string | null; km: number }>(
+    `SELECT id, date, title, km FROM runs WHERE ignored=0 AND km >= ? AND COALESCE(treadmill_set, indoor, 0) = 0 ORDER BY date DESC LIMIT 12`,
+    [Math.round(s.race.km * 0.8 * 10) / 10]);
+  return {
+    today: t, race: s.race, days: daysBetween(t, s.race.date), lthr: profile.lthr, raceDay: rd, by: target === goal ? "goal" as const : "predicted" as const,
+    goal, predicted, course: course ? { runId: course.runId, title: course.title, date: course.date, points: course.points } : null,
+    plan: racePlan({ raceKm: s.race.km, target, lthr: profile.lthr, points: course?.points ?? [], gelEvery: rd.gelEvery }),
+    candidates,
+  };
 }
