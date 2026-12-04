@@ -1,97 +1,99 @@
 import Link from "next/link";
 import { raceView, settings } from "@/lib/views";
 import { fmtPace, fmtTime } from "@/lib/engine/zones";
-import { RACE_RULES, type BlockKind } from "@/lib/engine/race";
+import { RACE_RULES, type Block, type BlockKind } from "@/lib/engine/race";
 import { dateShort } from "../ui";
 import { RaceCourse } from "../charts";
 import { CourseForm, RaceDayForm } from "../client";
+import { Scale } from "../status";
 
 export const dynamic = "force-dynamic";
 
 const NAME: Record<BlockKind, string> = { start: "Start", settle: "Settle in", hill: "The hill", hold: "Hold", finish: "Finish" };
-const RACE_BAND = RACE_RULES.band;
 const km = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const alarm = (b: Block) => [
+  b.alarm.fast != null && b.alarm.slow != null ? `pace ${fmtPace(b.alarm.fast)}–${fmtPace(b.alarm.slow)}` : b.alarm.slow != null ? `pace under ${fmtPace(b.alarm.slow)}` : "pace off",
+  b.alarm.hr != null ? `HR under ${b.alarm.hr}` : "HR off"].join(" · ");
 
+/** Race day: is the goal right, the course with its blocks, each block once (with its watch alerts), and the way there in time. */
 export default async function Race({ searchParams }: { searchParams: Promise<{ by?: string }> }) {
   const { by } = await searchParams;
   const v = await raceView(by === "predicted" ? "predicted" : "goal");
   const { raceSaved } = await settings();
   const p = v.plan;
+  const margin = v.goal && v.predicted ? v.goal - v.predicted : null;
+  // a prediction far under the goal: the goal may be soft (my choice: 5 %)
+  const soft = margin != null && v.goal && margin > v.goal * 0.05;
+  const timeline = [...p.splits.map(s => ({ km: s.km, sec: s.sec, gel: false, moved: false })), ...p.gels.map(g => ({ km: g.km, sec: g.sec, gel: true, moved: g.moved }))]
+    .sort((a, b) => a.km - b.km);
   return (
     <main>
       {!raceSaved && <section className="card stack"><span>This is the example race. <Link href="/settings">Set your race in Settings</Link>.</span></section>}
 
-      {/* the plan at a glance: the time it adds up to, and which time */}
-      <section className="card stack">
+      {/* the goal against the prediction, and which one the plan is for */}
+      <section className="card raised stack">
         <span className="small muted">{v.race.label} · {dateShort(v.race.date)} · {v.race.km} km · {v.days > 0 ? `in ${v.days} days` : v.days === 0 ? "today" : "done"}</span>
-        <div className="row"><span className="big fig num">{fmtTime(p.target)}</span>
-          <span className="muted">{v.by === "goal" ? "your goal" : "Runalyze's prediction"} · <span className="num">{fmtPace(p.target / v.race.km)}</span>/km on average</span></div>
-        {v.predicted && v.goal && <div className="seg" role="group" aria-label="Plan for">
-          <Link href="/race" className={`segl${v.by === "goal" ? " on" : ""}`} aria-current={v.by === "goal" ? "page" : undefined}>Goal {fmtTime(v.goal)}</Link>
-          <Link href="/race?by=predicted" className={`segl${v.by === "predicted" ? " on" : ""}`} aria-current={v.by === "predicted" ? "page" : undefined}>Predicted {fmtTime(v.predicted)}</Link>
+        <div className="race-hero">
+          <div><span className="lbl">Goal</span><b className="num">{v.goal ? fmtTime(v.goal) : "—"}</b></div>
+          <div><span className="lbl">Predicted</span><b className="num">{v.predicted ? fmtTime(v.predicted) : "—"}</b></div>
+        </div>
+        {v.goal && v.predicted && <div className="wide-scale"><Scale pred={v.predicted} goal={v.goal} /></div>}
+        {margin != null && <span className={`small${margin < 0 ? " warn" : ""}`}>{margin >= 0 ? `${mmss(margin)} under the goal` : `${mmss(-margin)} over the goal`} (Runalyze&apos;s prognosis)</span>}
+        {soft && <span className="small">You&apos;re on course for well under {fmtTime(v.goal!)}. <Link href="/settings">A faster goal?</Link></span>}
+        {v.predicted && v.goal && <div className="row">
+          <span className="small muted">Plan for</span>
+          <div className="seg" role="group" aria-label="Plan for">
+            <Link href="/race" className={`segl${v.by === "goal" ? " on" : ""}`} aria-current={v.by === "goal" ? "page" : undefined}>Goal</Link>
+            <Link href="/race?by=predicted" className={`segl${v.by === "predicted" ? " on" : ""}`} aria-current={v.by === "predicted" ? "page" : undefined}>Predicted</Link>
+          </div>
+          <span className="small muted num">{fmtPace(p.target / v.race.km)}/km on average</span>
         </div>}
-        <span className="small muted">Pace leads, heart rate guards: hold each block&apos;s pace, and if your heart rate passes its ceiling, ease off to the
-          ceiling. On a climb the pace is allowed to drop; the effort is what stays even.</span>
       </section>
 
       <section className="card stack">
-        <div className="between"><h2>Course</h2>
-          <span className="small muted num">{p.hasCourse ? `+${p.gain} m` : "flat"}</span></div>
-        <RaceCourse points={v.course?.points ?? []} raceKm={v.race.km} gels={p.gels}
+        <div className="between"><h2 className="flush">Course</h2><span className="small muted num">{p.hasCourse ? `+${p.gain} m` : "flat"}</span></div>
+        <RaceCourse points={v.course?.points ?? []} raceKm={v.race.km} gels={p.gels} blocks={p.blocks}
           hills={p.blocks.flatMap<{ from: number; to: number; big: boolean }>(b => b.kind === "hill" ? [{ from: b.from, to: b.to, big: true }] : b.hills.filter(x => x.dir === "up").map(x => ({ from: x.from, to: x.to, big: false })))} />
-        <span className="small muted">{v.course
-          ? <>Heights from {v.course.title}, {dateShort(v.course.date)}, stretched to {v.race.km} km.</>
-          : <>No course yet: the plan assumes it is flat. Pick a run on this course below to add its hills.</>}</span>
+        {!v.course && <span className="small muted">Flat until you pick a run on this course (Course and gels, below).</span>}
       </section>
 
-      {/* one distance step per block on the watch, with its alerts */}
+      {/* each block once: what to run, and what to set on the watch for it */}
       <section className="card stack">
-        <h2>For the watch</h2>
-        <table className="splits watch num">
-          <thead><tr><th>Step</th><th>km</th><th>Pace alert</th><th>HR under</th></tr></thead>
-          <tbody>{p.blocks.map(b => <tr key={b.from}>
-            <td>{NAME[b.kind]}</td><td>{km(b.from)}–{km(b.to)}</td>
-            <td>{b.alarm.fast != null && b.alarm.slow != null ? `${fmtPace(b.alarm.fast)}–${fmtPace(b.alarm.slow)}`
-              : b.alarm.slow != null ? `under ${fmtPace(b.alarm.slow)}` : "off"}</td>
-            <td>{b.alarm.hr ?? "off"}</td></tr>)}</tbody>
-        </table>
-        <span className="small muted">Pace alerts: {RACE_BAND} s/km either side of the block&apos;s pace. On the hill only heart rate counts; at the finish
-          only slowing down does. Set pace alerts on lap or average pace if your watch offers it: instant pace jumps around.</span>
-      </section>
-
-      <section className="card stack">
-        <h2>Blocks</h2>
-        <ul className="list">
-          {p.blocks.map(b => <li key={b.from} className="block">
-            <div className="between"><span>km {km(b.from)}–{km(b.to)} · <b>{NAME[b.kind]}</b>{b.kind === "hill" && <> <span className="tag">{b.rise} m up</span></>}</span>
+        <h2 className="flush">Blocks</h2>
+        <ol className="list blocks">
+          {p.blocks.map((b, i) => <li key={b.from} className="block">
+            <div className="between"><span><span className="bnum">{i + 1}</span> <b>{NAME[b.kind]}</b> <span className="muted">· km {km(b.from)}–{km(b.to)}</span>
+              {b.kind === "hill" && <> <span className="tag">{b.rise} m up</span></>}</span>
               <span className="small muted num">{fmtTime(Math.round(b.pace * (b.to - b.from)))}</span></div>
             <div className="row"><span className="pace num">{fmtPace(b.pace)}<span className="small muted">/km</span></span>
-              <span className="small muted">{b.hrCap ? <>heart rate under <span className="num">{b.hrCap}</span></> : "no ceiling"}</span></div>
+              <span className="small muted num">{b.hrCap ? `HR under ${b.hrCap}` : "no HR ceiling"}</span></div>
             <span className="small">{b.note}</span>
             {b.hills.length > 0 && <ul className="hills small muted">{b.hills.map(x => <li key={x.from}>
               km {km(x.from)}–{km(x.to)} · {x.rise} m {x.dir} · <span className="num">{fmtPace(x.pace)}</span>/km{x.dir === "up" ? ", by effort" : ""}</li>)}</ul>}
+            <span className="watch-line small num">Watch step: {alarm(b)}</span>
           </li>)}
-        </ul>
-        <span className="small muted">Ceilings from your threshold heart rate ({v.lthr} in Settings): start 90 %, settle in and hold 95 %, the hill 100 %.</span>
+        </ol>
+        <span className="small muted">Pace alerts are the block&apos;s pace ±{RACE_RULES.band} s/km, on lap pace if your watch has it. Ceilings from LTHR {v.lthr}.</span>
       </section>
 
+      {/* the way there in time: splits and gels on one line */}
       <section className="card stack">
-        <h2>Splits and gels</h2>
-        <table className="splits num">
-          <thead><tr><th>km</th><th>time</th></tr></thead>
-          <tbody>{p.splits.map(s => <tr key={s.km}><td>{km(s.km)}</td><td>{fmtTime(s.sec)}</td></tr>)}</tbody>
-        </table>
-        <ul className="list">
-          {p.gels.map(g => <li key={g.km} className="between small"><span>Gel at km <span className="num">{km(g.km)}</span>
-            {g.moved && <span className="muted"> · before the climb</span>}</span><span className="num muted">{fmtTime(g.sec)}</span></li>)}
+        <h2 className="flush">Splits and gels</h2>
+        <ul className="list timeline">
+          {timeline.map(t => <li key={`${t.gel ? "g" : "s"}${t.km}`} className={`between small${t.gel ? " gel" : ""}`}>
+            <span>{t.gel ? <>Gel at km {km(t.km)}{t.moved && <span className="muted"> · before the climb</span>}</> : <b>km {km(t.km)}</b>}</span>
+            <span className="num">{fmtTime(t.sec)}</span></li>)}
         </ul>
       </section>
 
-      <section className="card stack">
-        <h2>Set up</h2>
-        <CourseForm runs={v.candidates} current={v.course?.runId ?? null} />
-        <RaceDayForm gelEvery={v.raceDay.gelEvery} />
-      </section>
+      <details className="card">
+        <summary className="small">Course and gels ›</summary>
+        <div className="stack mt-3">
+          <CourseForm runs={v.candidates} current={v.course?.runId ?? null} />
+          <RaceDayForm gelEvery={v.raceDay.gelEvery} />
+        </div>
+      </details>
     </main>
   );
 }

@@ -109,9 +109,10 @@ export function Spark({ values, label }: { values: (number | null)[]; label: str
 }
 
 /** The race course as an elevation profile, its climbs shaded and the gels marked; flat when there is no course. */
-export function RaceCourse({ points, raceKm, hills, gels }: {
+export function RaceCourse({ points, raceKm, hills, gels, blocks = [] }: {
   points: { km: number; ele: number }[]; raceKm: number;
   hills: { from: number; to: number; big: boolean }[]; gels: { km: number }[];
+  blocks?: { from: number; to: number }[];
 }) {
   const W = 600, H = 104, top = 18, base = 100;
   const flat = points.length < 2;
@@ -132,14 +133,47 @@ export function RaceCourse({ points, raceKm, hills, gels }: {
         <path d={line} fill="none" stroke="var(--text-2)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         <line x1={0} x2={W} y1={base} y2={base} stroke="var(--line)" vectorEffect="non-scaling-stroke" />
         {ticks.map(k => <line key={k} x1={X(k)} x2={X(k)} y1={base} y2={base + 6} stroke="var(--muted)" vectorEffect="non-scaling-stroke" />)}
+        {blocks.slice(1).map(b => <line key={b.from} x1={X(b.from)} x2={X(b.from)} y1={top - 10} y2={base} stroke="var(--muted)" strokeDasharray="1 3" vectorEffect="non-scaling-stroke" />)}
         {gels.map(g => <g key={g.km}><circle cx={X(g.km)} cy={top - 10} r={4} fill="var(--text)" />
           <line x1={X(g.km)} x2={X(g.km)} y1={top - 6} y2={base} stroke="var(--text)" strokeDasharray="2 3" opacity={0.35} vectorEffect="non-scaling-stroke" /></g>)}
       </svg>
+      {/* the blocks, numbered as in the list below, under the profile */}
+      {blocks.length > 0 && <div className="block-band" aria-hidden="true">
+        {blocks.map((b, i) => <span key={b.from} style={{ left: `${(100 * b.from) / raceKm}%`, width: `${(100 * (b.to - b.from)) / raceKm}%` }}><b>{i + 1}</b></span>)}
+      </div>}
       {/* km labels in HTML, so they stay readable at any width */}
       <div className="km-ticks small muted num" aria-hidden="true">
         {ticks.map(k => <span key={k} style={{ left: `${(100 * k) / raceKm}%` }}>{k}</span>)}
       </div>
       <figcaption className="small muted">km · <span aria-hidden="true">●</span> gel{hills.length ? " · shaded: climbs" : ""}</figcaption>
     </figure>
+  );
+}
+
+/** The plan as phase-coloured bars, one per week: the tint is planned, the solid fill what was run. Each bar opens its week. */
+export function PhaseBars({ weeks, selected, href }: {
+  weeks: { n: number; phase: "Base" | "Build" | "Peak" | "Taper"; planned: number; ran: number | null; current: boolean; race: boolean }[];
+  selected: number; href: (n: number) => string;
+}) {
+  const W = 600, H = 140, gap = 4;
+  const peak = Math.max(1, ...weeks.map(w => Math.max(w.planned, w.ran ?? 0)));
+  const bw = (W - gap * (weeks.length - 1)) / weeks.length;
+  const Y = (km: number) => H - (km / peak) * (H - 8);
+  const ph = (p: string) => `var(--ph-${p.toLowerCase()})`;
+  return (
+    <svg viewBox={`0 0 ${W} ${H + 10}`} className="chart phase-bars" role="group" aria-label="Weeks of the plan">
+      {weeks.map((w, i) => {
+        const x = i * (bw + gap), sel = w.n === selected;
+        return <a key={w.n} href={href(w.n)} aria-label={`Week ${w.n}, ${w.phase}: ${w.ran != null ? `${w.ran} of ` : ""}${w.planned} km${w.current ? ", this week" : ""}`}
+          aria-current={sel ? "true" : undefined}>
+          <rect x={x} y={0} width={bw} height={H + 10} fill="transparent" />
+          <rect x={x} y={Y(w.planned)} width={bw} height={H - Y(w.planned)} rx={3} fill={ph(w.phase)} opacity={0.22} />
+          {w.ran != null && w.ran > 0 && <rect x={x + bw * 0.18} y={Y(w.ran)} width={bw * 0.64} height={H - Y(w.ran)} rx={2} fill={ph(w.phase)} />}
+          {sel && <rect x={x - 1} y={Y(Math.max(w.planned, w.ran ?? 0)) - 2} width={bw + 2} height={H - Y(Math.max(w.planned, w.ran ?? 0)) + 3} rx={4}
+            fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
+          {w.current && <rect x={x + bw / 2 - 3} y={H + 4} width={6} height={6} rx={1} fill="var(--accent)" />}
+        </a>;
+      })}
+    </svg>
   );
 }

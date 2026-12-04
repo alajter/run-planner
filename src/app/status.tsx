@@ -106,7 +106,7 @@ function Trend({ values }: { values: (number | null)[] }) {
       <path d={d} className="t-line" /><circle cx={r1(a[0])} cy={r1(a[1])} r={2.5} className="t-a" /><circle cx={r1(b[0])} cy={r1(b[1])} r={3.5} className="t-b" />
     </svg>);
 }
-function Scale({ pred, goal }: { pred: number; goal: number }) {
+export function Scale({ pred, goal }: { pred: number; goal: number }) {
   // wide enough to hold the prediction: far ahead reads as far ahead, not as pinned to the end
   const half = Math.max(240, Math.abs(goal - pred) * 1.3), lo = goal - half, hi = goal + half, W = 132, x = (s: number) => 4 + ((hi - s) / (hi - lo)) * (W - 8);
   const xp = Math.max(4, Math.min(W - 4, x(pred))), xg = x(goal);
