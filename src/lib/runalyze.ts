@@ -81,7 +81,8 @@ export interface RDetail extends RActivity {
   aerobic_decoupling_pace: number | null; temperature: number | null; humidity: number | null;
   elevation_up: number | null; vo2max: number | null;
   splits: { index: number; distance: number; duration: number; pace: number }[] | null;
-  streams?: { distance?: number[]; time?: number[]; heart_rate?: (number | null)[]; cadence?: (number | null)[] };
+  streams?: { distance?: number[]; time?: number[]; heart_rate?: (number | null)[]; cadence?: (number | null)[];
+    elevation_original?: (number | null)[] };
   streams_meta?: { available?: string[] } | null;   // which streams the run has: no latitude = no GPS
 }
 export interface RCalculations {

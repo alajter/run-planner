@@ -3,12 +3,13 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { run, setSetting } from "@/lib/db";
+import { one, run, setSetting } from "@/lib/db";
 import { addDays } from "@/lib/dates";
 import { sync } from "@/lib/sync";
 import { COOKIE, sign } from "@/lib/session";
 import { checkPassphrase, runalyzeToken, setPassphrase, setRunalyzeToken } from "@/lib/secrets";
-import { Runalyze } from "@/lib/runalyze";
+import { Runalyze, type RDetail } from "@/lib/runalyze";
+import { coursePoints, type Course } from "@/lib/engine/race";
 import { settings } from "@/lib/views";
 import { parseTime } from "@/lib/engine/zones";
 
@@ -116,4 +117,39 @@ export async function saveTimeZone(form: FormData) {
   try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch { return; }
   await setSetting("tz", tz);
   revalidatePath("/", "layout");
+}
+
+/** Take the race course from a run: its elevation, from Runalyze, one height every 100 m. */
+export async function setCourse(_: unknown, form: FormData): Promise<{ error?: string; ok?: string }> {
+  const id = Number(form.get("run"));
+  if (!id) {
+    await run("DELETE FROM settings WHERE key='course'");
+    revalidatePath("/race");
+    return { ok: "Course removed: the plan assumes a flat course." };
+  }
+  if (process.env.DEMO === "1") return { error: "The demo has no Runalyze account to read a course from." };
+  const r = await one<{ id: number; date: string; title: string | null }>("SELECT id, date, title FROM runs WHERE id=?", [id]);
+  if (!r) return { error: "That run isn't in the database." };
+  try {
+    const det = await new Runalyze((await runalyzeToken()).token).call<{ activity?: RDetail } & RDetail>("get_activity_details", {
+      activity_id: id, include_streams: true, stream_fields: ["distance", "elevation_original"], max_stream_points: 20000 });
+    const a = det.activity ?? det;
+    const st = a.streams;
+    const points = st?.distance && st.elevation_original ? coursePoints(st.distance, st.elevation_original) : [];
+    if (points.length < 10) return { error: "Runalyze has no elevation for that run." };
+    const course: Course = { runId: id, title: r.title ?? "Run", date: r.date, points };
+    await setSetting("course", course);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  revalidatePath("/race");
+  return { ok: "Course saved." };
+}
+
+export async function saveRaceDay(_: unknown, form: FormData): Promise<{ error?: string; ok?: string }> {
+  const gelEvery = Number(form.get("gelEvery"));
+  if (!Number.isFinite(gelEvery) || gelEvery < 10 || gelEvery > 90) return { error: "A gel every 10 to 90 minutes" };
+  await setSetting("raceday", { gelEvery: Math.round(gelEvery) });
+  revalidatePath("/race");
+  return { ok: "Saved." };
 }

@@ -107,3 +107,40 @@ export function Spark({ values, label }: { values: (number | null)[]; label: str
       {values.map((v, i) => v != null && <circle key={i} cx={X(i)} cy={Y(v)} r={i === li ? 3 : 1.5} fill={i === li ? "var(--text)" : "var(--muted)"} />)}
     </svg>);
 }
+
+/** The race course as an elevation profile, its climbs shaded and the gels marked; flat when there is no course. */
+export function RaceCourse({ points, raceKm, blocks, gels }: {
+  points: { km: number; ele: number }[]; raceKm: number;
+  blocks: { kind: string; from: number; to: number; big: boolean }[]; gels: { km: number }[];
+}) {
+  const W = 600, H = 104, top = 18, base = 100;
+  const flat = points.length < 2;
+  const len = flat ? raceKm : points[points.length - 1].km;
+  const lo = flat ? 0 : Math.min(...points.map(p => p.ele)), hi = flat ? 1 : Math.max(...points.map(p => p.ele));
+  const span = Math.max(20, hi - lo);   // a 5 m wobble shouldn't look like the Alps
+  const X = (raceKmAt: number) => (raceKmAt / raceKm) * W;
+  const Y = (e: number) => base - ((e - lo) / span) * (base - top);
+  const line = flat ? `M0 ${base - 8}L${W} ${base - 8}` : "M" + points.map(p => `${((p.km / len) * W).toFixed(1)} ${Y(p.ele).toFixed(1)}`).join("L");
+  const ticks = [5, 10, 15, 20].filter(k => k < raceKm);
+  const hills = blocks.filter(b => b.kind === "climb");
+  return (
+    <figure className="flush">
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img"
+        aria-label={flat ? "Flat course" : `Course profile, ${Math.round(hi - lo)} m between lowest and highest point; ${hills.length} climb${hills.length === 1 ? "" : "s"}`}>
+        {hills.map(b => <rect key={b.from} x={X(b.from)} y={top - 6} width={X(b.to) - X(b.from)} height={base - top + 6}
+          fill={b.big ? "var(--warn)" : "var(--muted)"} opacity={b.big ? 0.16 : 0.12} />)}
+        <path d={`${line}L${W} ${base}L0 ${base}Z`} fill="var(--text)" opacity={0.07} />
+        <path d={line} fill="none" stroke="var(--text-2)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        <line x1={0} x2={W} y1={base} y2={base} stroke="var(--line)" vectorEffect="non-scaling-stroke" />
+        {ticks.map(k => <line key={k} x1={X(k)} x2={X(k)} y1={base} y2={base + 6} stroke="var(--muted)" vectorEffect="non-scaling-stroke" />)}
+        {gels.map(g => <g key={g.km}><circle cx={X(g.km)} cy={top - 10} r={4} fill="var(--text)" />
+          <line x1={X(g.km)} x2={X(g.km)} y1={top - 6} y2={base} stroke="var(--text)" strokeDasharray="2 3" opacity={0.35} vectorEffect="non-scaling-stroke" /></g>)}
+      </svg>
+      {/* km labels in HTML, so they stay readable at any width */}
+      <div className="km-ticks small muted num" aria-hidden="true">
+        {ticks.map(k => <span key={k} style={{ left: `${(100 * k) / raceKm}%` }}>{k}</span>)}
+      </div>
+      <figcaption className="small muted">km · <span aria-hidden="true">●</span> gel{hills.length ? " · shaded: climbs" : ""}</figcaption>
+    </figure>
+  );
+}

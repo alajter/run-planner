@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState, useTransition } from "react";
 import { setTheme } from "./actions";
 
-const TABS = [["/", "Today"], ["/plan", "Plan"], ["/runs", "Runs"], ["/progress", "Progress"]] as const;
+const TABS = [["/", "Today"], ["/plan", "Plan"], ["/race", "Race"], ["/runs", "Runs"], ["/progress", "Progress"]] as const;
 export type Theme = "auto" | "light" | "dark";
 const NEXT: Record<Theme, Theme> = { auto: "light", light: "dark", dark: "auto" };
 const NAME: Record<Theme, string> = { auto: "Auto", light: "Light", dark: "Dark" };

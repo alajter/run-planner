@@ -1,7 +1,7 @@
 "use client";
 // The interactive bits: sync, ignore, login and settings forms.
 import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
-import { changePassphrase, login, saveSettings, saveTimeZone, saveToken, setIgnored, setTreadmill, syncNow, testToken } from "./actions";
+import { changePassphrase, login, saveRaceDay, saveSettings, saveTimeZone, saveToken, setCourse, setIgnored, setTreadmill, syncNow, testToken } from "./actions";
 
 export function SyncButton() {
   const [pending, start] = useTransition();
@@ -125,4 +125,31 @@ export function Fold({ id, summary, children, defaultOpen = false }: { id: strin
       <summary>{summary}</summary>
       <div className="stack fold-body">{children}</div>
     </details>);
+}
+
+/** Race day: which run lends its hills to the plan. */
+export function CourseForm({ runs, current }: { runs: { id: number; date: string; title: string | null; km: number }[]; current: number | null }) {
+  const [state, action, pending] = useActionState(setCourse, null);
+  return (
+    <form action={action} className="stack">
+      <label>Course from a run (its elevation, read from Runalyze)
+        <select name="run" defaultValue={current ?? ""}>
+          <option value="">None: a flat course</option>
+          {runs.map(r => <option key={r.id} value={r.id}>{r.date} · {r.title ?? "Run"} · {r.km.toFixed(1)} km</option>)}
+        </select></label>
+      <Msg s={state} />
+      <button className="btn self-start" disabled={pending}>{pending ? "Reading the course…" : "Use this course"}</button>
+    </form>);
+}
+
+export function RaceDayForm({ gelEvery }: { gelEvery: number }) {
+  const [state, action, pending] = useActionState(saveRaceDay, null);
+  return (
+    <form action={action} className="stack">
+      <div className="row nowrap end">
+        <label className="grow">A gel every (minutes)<input name="gelEvery" type="number" inputMode="numeric" min={10} max={90} defaultValue={gelEvery} /></label>
+        <button className="btn" disabled={pending}>Save</button>
+      </div>
+      <Msg s={state} />
+    </form>);
 }

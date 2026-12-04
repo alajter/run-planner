@@ -64,6 +64,12 @@ async function main() {
   await setSetting("plan", { ...DEFAULT_SETTINGS, race: d.race, blockStart: d.blockStart });
   await setSetting("profile", { lthr: d.profile.lthr });
   await setSetting("tz", "UTC");
+  // a made-up course: a short climb at km 4, a long rise through the middle, the big hill at km 13, downhill home
+  const { coursePoints } = await import("../src/lib/engine/race");
+  const shape = (k: number) => 6 + 9 * Math.exp(-(((k - 4.3) / 0.35) ** 2)) + 10 * Math.max(0, Math.min(1, (k - 5) / 7.5))
+    + 18 * Math.exp(-(((k - 13.8) / 0.7) ** 2)) - 10 * Math.max(0, Math.min(1, (k - 14.5) / 6));
+  const dist = Array.from({ length: 2111 }, (_, i) => i * 10);
+  await setSetting("course", { runId: 0, title: "Last year's race (demo)", date: "2026-02-28", points: coursePoints(dist, dist.map(m => shape(m / 1000))) });
   await setSetting("last_sync", new Date().toISOString());
   console.log(`demo.db: ${d.runs.length} runs, ${d.nights.length} nights, race ${d.race.label} on ${d.race.date}`);
 }
