@@ -11,6 +11,7 @@ import { bpk, debrief, did, type RunRow } from "./engine/debrief";
 import { fmtTime, hrZones, paceZones, parseTime, type Paces } from "./engine/zones";
 import type { Analysis } from "./analysis";
 import { racePlan, type Course } from "./engine/race";
+import { trainingStatus } from "./engine/status";
 import type { RCalculations, RPrognosis } from "./runalyze";
 import { timeZone } from "./secrets";
 
@@ -204,6 +205,19 @@ export async function todayView() {
   const vo2 = { effective: snap?.calc.effectiveVO2max ?? null, last10: vNow, change: vNow != null && vThen != null ? vNow - vThen : null };
   const target = parseTime(s.race.target);
   const predicted = racePrediction(snap?.prognosis ?? null, s.race.km);
+  // the block at a glance: each run asked so far done or missed, the status word, and the weeks as a course
+  const due = pv.weeks.flatMap(w => w.days).filter(d => d.date < t || (d.date === t && d.status === "done"));
+  const missed = due.filter(d => d.date >= addDays(t, -14) && d.status === "missed");
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const pctAsked = pv.progress.askedKm > 0 ? Math.round((100 * (pv.progress.ranKm - pv.progress.stridesKm)) / pv.progress.askedKm) : null;
+  const status = trainingStatus({ week: pv.progress.week, sessions: due.length, done: pv.progress.done, pctAsked,
+    missedRecent: missed.length, missedLongRecent: missed.some(d => d.kind === "long"),
+    marginS: predicted && target ? target - predicted : null, acwr: pv.acwr, down: week?.down ?? false });
+  const block = {
+    status, pctAsked, seq: due.map(d => d.status === "done"),
+    weeks: pv.weeks.map(w => ({ n: w.n, phase: w.phase, km: w.km, ran: w.start <= t ? r1(w.ranKm - w.stridesKm) : null })),
+    nextPhase: (() => { const w = pv.weeks.find(x => x.start > t && x.phase !== week?.phase); return w ? { phase: w.phase, n: w.n } : null; })(),
+  };
   // after today's run: its debrief, the rest days the load (today's run included) asks for, and the next run
   let after = null;
   if (latest && latest.date === t) {
@@ -217,7 +231,7 @@ export async function todayView() {
               nextIn: next ? daysBetween(t, next.date) : null };
   }
   return {
-    after,
+    after, block,
     today: t, settings: s, easyCeiling: hrZones(profile.lthr).easyCeiling, paces: pv.paces,
     session, next, week, focusWeek, acwr: pv.acwr, readiness: rd, progress: pv.progress, vo2,
     metrics: await progressMetrics(t, hrZones(profile.lthr).easyCeiling),

@@ -7,6 +7,8 @@ import { ThemeToggle } from "./tabs";
 import { cookies } from "next/headers";
 import { daysBetween, dow } from "@/lib/dates";
 import { Gauge, Spark } from "./charts";
+import { StatusCard } from "./status";
+import { parseTime } from "@/lib/engine/zones";
 
 export const dynamic = "force-dynamic";
 
@@ -35,8 +37,21 @@ export default async function Today() {
   const short = a && gap != null ? Math.round((a.restDays - gap) * 10) / 10 : null;
   const recovery = short == null ? null : short <= 0 ? "go" : short <= 0.5 ? "" : "warn";
   const nextLine = v.next ? `${KIND[v.next.kind]} ${v.next.km} km on ${dow(v.next.date)}` : null;
+  const cw = v.week;
+  const bpk = v.metrics.find(m => m.key === "bpk") ?? null;
+  const goal = parseTime(v.race.target);
   return (
     <main>
+      {/* the block at a glance: where you are on the way to the race */}
+      {v.progress.week > 0 && <StatusCard status={v.block.status} pctAsked={v.block.pctAsked} seq={v.block.seq} weeks={v.block.weeks} nextPhase={v.block.nextPhase}
+        week={{ n: v.progress.week, weeks: v.progress.weeks, phase: cw?.phase ?? null, phaseWeek: cw?.phaseWeek ?? null,
+          phaseWeeks: cw ? v.block.weeks.filter(w => w.phase === cw.phase).length : null, down: cw?.down ?? false }}
+        daysIn={v.progress.daysIn} days={v.progress.days} raceDays={v.race.days}
+        ranKm={v.progress.ranKm - v.progress.stridesKm} askedKm={v.progress.askedKm}
+        bpk={bpk ? { series: bpk.series, before: bpk.before, now: bpk.now } : null}
+        race={{ label: v.race.label, target: goal, predicted: v.race.marginS != null && goal != null ? goal - v.race.marginS : null }}
+        next={v.next ? { kind: v.next.kind, km: v.next.km, date: v.next.date } : null} />}
+
       {/* the session, under one header row: the day, settings and sync */}
       <section className="card stack">
         <div className="card-head">
