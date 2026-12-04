@@ -32,14 +32,16 @@ export function steps(kind: string, km: number, strides: boolean): string[] {
   return out;
 }
 
-export function DayLine({ d, easyCeiling, paces, today }: { d: DaySession; easyCeiling: number; paces: Paces | null; today: string }) {
+export function DayLine({ d, easyCeiling, paces, today, easyOnce = false }: { d: DaySession; easyCeiling: number; paces: Paces | null; today: string; easyOnce?: boolean }) {
+  // with easyOnce, easy and long days leave their target to the week's one line
+  const showT = !(easyOnce && (d.kind === "easy" || d.kind === "long"));
   const mark = d.status === "missed" ? <span className="dot warn" role="img" aria-label="missed" /> : null;
   return (
     <div className={`day${d.date === today ? " today" : ""}`}>
       <span className="muted small">{dow(d.date)} {Number(d.date.slice(8))}</span>
       <span>
         {mark} {KIND[d.kind]} {d.km} km{d.strides ? " + strides" : ""}
-        <span className="muted small"> · <span className={target(d.kind, easyCeiling, paces).length <= 16 ? "nw" : undefined}>{target(d.kind, easyCeiling, paces)}</span></span>
+        {showT && <span className="muted small"> · <span className={target(d.kind, easyCeiling, paces).length <= 16 ? "nw" : undefined}>{target(d.kind, easyCeiling, paces)}</span></span>}
       </span>
       <span className="small num">{d.ran ? <Link href={`/runs/${d.ran.id}`}>{d.ran.strides
         ? `${Math.round((d.ran.km - d.ran.strides) * 10) / 10} + ${d.ran.strides} km ›` : `${d.ran.km} km ›`}</Link> : ""}</span>
@@ -50,12 +52,12 @@ export function DayLine({ d, easyCeiling, paces, today }: { d: DaySession; easyC
 export { dateShort, dow };
 
 /** Why a week is the size it is: every limit it was checked against, the one that holds it first. */
-export function Limits({ limits, binding, note }: { limits: import("@/lib/engine/plan").Limit[]; binding: string; note?: string | null }) {
+export function Limits({ limits, binding, note, title = true }: { limits: import("@/lib/engine/plan").Limit[]; binding: string; note?: string | null; title?: boolean }) {
   const sorted = [...limits].sort((a, b) => Number(b.holds) - Number(a.holds));
   const held = limits.find(l => l.holds);
   return (
     <div className="stack mt-2">
-      <h2 className="flush">Why this week looks like this</h2>
+      {title && <h2 className="flush">Why this week looks like this</h2>}
       <span className="small">{held ? `Held by ${held.name.toLowerCase()}: ${held.value} of ${held.ceiling} ${held.unit}.` : `Set by ${binding}.`}{note ? ` ${note}` : ""}</span>
       {sorted.map(l => {
         const over = l.value > l.ceiling + 1e-6;
