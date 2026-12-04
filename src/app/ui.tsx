@@ -75,21 +75,32 @@ export function Limits({ limits, binding, note }: { limits: import("@/lib/engine
 }
 
 /** The week at a glance: seven cells, run days filled once run, today marked with the now square. */
+/** The week as seven tiles: the bar's height is the km, its colour the kind of run; done is solid, planned an outline. */
 export function WeekStrip({ start, days, today }: { start: string; days: DaySession[]; today: string }) {
   const cells = [...Array(7)].map((_, i) => { const date = addDays(start, i); return { date, d: days.find(x => x.date === date) ?? null }; });
-  return (
+  const max = Math.max(1, ...cells.map(c => (c.d ? Math.max(c.d.km, c.d.ran?.km ?? 0) : 0)));
+  const kinds = [...new Set(cells.flatMap(c => (c.d ? [c.d.kind] : [])))];
+  return (<>
     <ol className="wstrip" aria-label="This week">
       {cells.map(({ date, d }) => {
         const state = !d ? "rest" : d.status === "done" ? "done" : d.status === "missed" ? "missed" : "planned";
         const label = `${dow(date)} ${Number(date.slice(8))}: ${d ? `${KIND[d.kind]} ${d.km} km${d.ran ? `, ran ${d.ran.km} km` : d.status === "missed" ? ", missed" : ""}` : "rest"}`;
+        const km = d ? (d.ran ? d.ran.km : d.km) : 0;
         return (
-          <li key={date} className={`wcell ${state}${date === today ? " is-today" : ""}`} aria-current={date === today ? "date" : undefined}>
+          <li key={date} className={`wcell ${state}${d ? ` k-${d.kind}` : ""}${date === today ? " is-today" : ""}`} aria-current={date === today ? "date" : undefined}>
             <span className="sr-only">{label}</span>
-            <span className="wday" aria-hidden="true">{dow(date).slice(0, 2)}</span>
-            <span className="wbox num" aria-hidden="true">{d ? (d.ran ? d.ran.km : d.km) : <span className="wrest">rest</span>}{state === "missed" && <span className="dot warn" />}</span>
+            <span className="wday" aria-hidden="true">{dow(date).slice(0, 1)}</span>
+            <span className="wbar-t" aria-hidden="true">
+              {km > 0 && <span style={{ height: `${Math.max(18, Math.round((100 * km) / max))}%` }} />}
+              {state === "done" && <em><svg className="ic" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg></em>}
+            </span>
+            <span className="wkm num" aria-hidden="true">{d ? (km % 1 ? km.toFixed(1) : km) : "·"}{state === "missed" && <span className="dot warn" />}</span>
           </li>);
       })}
-    </ol>);
+    </ol>
+    {kinds.length > 0 && <p className="wlegend small muted" aria-hidden="true">{kinds.map(k => <span key={k}><i className={`k-${k}`} />{KIND[k].replace(" run", "")}</span>)}
+      <span><i className="hollow" />Planned</span></p>}
+  </>);
 }
 
 type MetricView = { key: string; name: string; unit: string; now: number | null; before: number | null; better: "down" | "up"; digits: number; series: (number | null)[]; note: string; why: string | null };
