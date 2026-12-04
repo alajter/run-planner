@@ -8,15 +8,20 @@ const pct = (xs: number[], p: number) => {
 };
 
 /** A line over distance (km). `cut` shades from there to the end (the strides). `up` = higher values plot lower (pace). */
-export function Trace({ pts, cut, fmt, invert = false, label, colour = "var(--text)" }: {
+export function Trace({ pts, cut, fmt, invert = false, label, colour = "var(--text)", minSpan = 0, refY = null, refLabel }: {
   pts: { x: number; y: number | null }[]; cut?: number | null; fmt: (v: number) => string; invert?: boolean; label: string; colour?: string;
+  minSpan?: number;            // the narrowest range drawn: an even run stays a flat line, not a mountain range
+  refY?: number | null; refLabel?: string;   // a line to read against (the asked ceiling)
 }) {
   const ok = pts.filter((p): p is { x: number; y: number } => p.y != null && Number.isFinite(p.y));
   if (ok.length < 3) return null;
   const W = 600, H = 120, P = 4;
   // the range ignores the extreme 2 % (walk-backs, GPS jumps) so the line stays readable
   const ys = ok.map(p => p.y);
-  const lo = pct(ys, 0.02), hi = pct(ys, 0.98), span = hi - lo || 1;
+  let lo = pct(ys, 0.02), hi = pct(ys, 0.98);
+  if (hi - lo < minSpan) { const mid = (lo + hi) / 2; lo = mid - minSpan / 2; hi = mid + minSpan / 2; }
+  if (refY != null) { lo = Math.min(lo, refY - minSpan * 0.1); hi = Math.max(hi, refY + minSpan * 0.1); }
+  const span = hi - lo || 1;
   const x1 = ok.at(-1)!.x;
   const X = (x: number) => P + (x / x1) * (W - 2 * P);
   const Y = (y: number) => {
@@ -27,9 +32,10 @@ export function Trace({ pts, cut, fmt, invert = false, label, colour = "var(--te
   const top = invert ? lo : hi, bottom = invert ? hi : lo;
   return (
     <figure className="flush">
-      <div className="between small"><span className="muted">{label}</span><span className="muted num">{fmt(bottom)} – {fmt(top)}</span></div>
+      <div className="between small"><span className="muted">{label}{refY != null && refLabel ? <span className="warn"> · {refLabel}</span> : null}</span><span className="muted num">{fmt(bottom)} – {fmt(top)}</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`${label}, ${fmt(bottom)} to ${fmt(top)}`}>
         {cut != null && cut < x1 && <rect x={X(cut)} y={0} width={X(x1) - X(cut)} height={H} fill="var(--line)" opacity={0.6} />}
+        {refY != null && <line x1={0} x2={W} y1={Y(refY)} y2={Y(refY)} stroke="var(--warn)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
         <path d={d} fill="none" stroke={colour} strokeWidth={1.75} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       </svg>
     </figure>
