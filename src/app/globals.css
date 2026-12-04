@@ -272,3 +272,6 @@ dl.pstats .unit { font-size: var(--fs-s); color: var(--muted); }
 }
 @keyframes st-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes st-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+ul.hills { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+table.watch td, table.watch th { padding-left: var(--sp-2); white-space: nowrap; }
+table.watch th:first-child, table.watch td:first-child { padding-left: 0; }
