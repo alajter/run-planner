@@ -2,6 +2,7 @@ import Link from "next/link";
 import { runsByWeek } from "@/lib/views";
 import { fmtPace } from "@/lib/engine/zones";
 import { dow, KIND, RunsNav } from "../ui";
+import { SyncButton } from "../client";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ a
         <ul className="list card runs">{v.earlier.map(r => <RunRow key={r.id} r={r} />)}</ul>
         {v.earlierMore && <Link href="/runs?all=1" className="small">All earlier runs ›</Link>}
       </section>}
-      {!v.weeks.length && !v.earlier.length && <span className="muted">No runs yet: sync from the header to bring them in.</span>}
+      {!v.weeks.length && !v.earlier.length && <div className="empty"><span className="muted">No runs yet. Sync to bring them in from Runalyze.</span><SyncButton /></div>}
     </main>
   );
 }
