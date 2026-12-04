@@ -123,3 +123,12 @@ export function ProgressStats({ metrics }: { metrics: MetricView[] }) {
       })}
     </dl>);
 }
+
+/** Runs and Trends share a tab: what happened, run by run and added up. */
+export function RunsNav({ on }: { on: "runs" | "trends" }) {
+  return (
+    <nav className="seg" aria-label="Runs or trends">
+      <Link href="/runs" className={`segl${on === "runs" ? " on" : ""}`} aria-current={on === "runs" ? "page" : undefined}>Runs</Link>
+      <Link href="/progress" className={`segl${on === "trends" ? " on" : ""}`} aria-current={on === "trends" ? "page" : undefined}>Trends</Link>
+    </nav>);
+}

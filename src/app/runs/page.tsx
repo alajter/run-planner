@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { runsView } from "@/lib/views";
 import { fmtPace } from "@/lib/engine/zones";
-import { dow } from "../ui";
+import { dow, RunsNav } from "../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +18,10 @@ export default async function Runs({ searchParams }: { searchParams: Promise<{ m
   const total = v.runs.reduce((a, r) => a + r.km, 0);
   return (
     <main>
+      <RunsNav on="runs" />
       <div className="top">
         <Link href={`/runs?m=${shift(v.month, -1)}`} className="btn plain">‹</Link>
-        <h1>{title}</h1>
+        <h2 className="flush">{title}</h2>
         <Link href={`/runs?m=${shift(v.month, 1)}`} className="btn plain">›</Link>
       </div>
       <span className="muted small">{v.runs.length} runs · {total.toFixed(1)} km · beats per km counts the easy part of a run with strides</span>

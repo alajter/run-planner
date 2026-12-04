@@ -37,7 +37,7 @@ export function Trace({ pts, cut, fmt, invert = false, label, colour = "var(--te
 }
 
 /** The readiness speedometer: 0–100 on a half dial, rest / easier / go bands. */
-export function Gauge({ score, tone, dim = false }: { score: number; tone: "ok" | "warn" | "bad"; dim?: boolean }) {
+export function Gauge({ score, tone, dim = false, small = false }: { score: number; tone: "ok" | "warn" | "bad"; dim?: boolean; small?: boolean }) {
   const R = 44, C = 50;
   const at = (v: number) => {
     const a = Math.PI * (1 - v / 100);
@@ -46,7 +46,7 @@ export function Gauge({ score, tone, dim = false }: { score: number; tone: "ok" 
   const arc = (a: number, b: number) => { const [x0, y0] = at(a), [x1, y1] = at(b); return `M${x0},${y0} A${R},${R} 0 0 1 ${x1},${y1}`; };
   const [nx, ny] = at(score);
   return (
-    <svg viewBox="0 0 100 58" width={120} role="img" aria-label={`Readiness ${score} of 100`}>
+    <svg viewBox="0 0 100 58" width={small ? 64 : 120} role="img" aria-label={`Readiness ${score} of 100`}>
       <path d={arc(0, 39.5)} stroke="var(--line)" strokeWidth={8} fill="none" />
       <path d={arc(40.5, 69.5)} stroke="var(--line)" strokeWidth={8} fill="none" />
       <path d={arc(70.5, 100)} stroke="var(--line)" strokeWidth={8} fill="none" />

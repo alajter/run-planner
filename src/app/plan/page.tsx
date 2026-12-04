@@ -12,7 +12,6 @@ export default async function Plan() {
   const peak = Math.max(...v.weeks.map(w => w.km));
   return (
     <main>
-      <div className="top"><h1>Plan · {v.settings.race.label}</h1><Link href="/settings">Settings</Link></div>
       {!raceSaved && <section className="card stack"><span>This is the example race. <Link href="/settings">Set your race in Settings</Link>:
         until then the plan isn&apos;t yours, and no day is kept as asked.</span></section>}
       <section className="card stack">

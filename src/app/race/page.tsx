@@ -19,12 +19,11 @@ export default async function Race({ searchParams }: { searchParams: Promise<{ b
   const p = v.plan;
   return (
     <main>
-      <div className="top"><h1>Race · {v.race.label}</h1><Link href="/settings">Settings</Link></div>
       {!raceSaved && <section className="card stack"><span>This is the example race. <Link href="/settings">Set your race in Settings</Link>.</span></section>}
 
       {/* the plan at a glance: the time it adds up to, and which time */}
       <section className="card stack">
-        <span className="small muted">{dateShort(v.race.date)} · {v.race.km} km · {v.days > 0 ? `in ${v.days} days` : v.days === 0 ? "today" : "done"}</span>
+        <span className="small muted">{v.race.label} · {dateShort(v.race.date)} · {v.race.km} km · {v.days > 0 ? `in ${v.days} days` : v.days === 0 ? "today" : "done"}</span>
         <div className="row"><span className="big fig num">{fmtTime(p.target)}</span>
           <span className="muted">{v.by === "goal" ? "your goal" : "Runalyze's prediction"} · <span className="num">{fmtPace(p.target / v.race.km)}</span>/km on average</span></div>
         {v.predicted && v.goal && <div className="seg" role="group" aria-label="Plan for">

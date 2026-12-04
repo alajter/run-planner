@@ -110,13 +110,13 @@ export function TimeZoneForm({ tz, zones }: { tz: string; zones: string[] }) {
 }
 
 /** A card that folds to its summary (the first glance); open or closed is remembered on this device. */
-export function Fold({ id, summary, children, defaultOpen = false }: { id: string; summary: ReactNode; children: ReactNode; defaultOpen?: boolean }) {
+export function Fold({ id, summary, children, defaultOpen = false, bare = false }: { id: string; summary: ReactNode; children: ReactNode; defaultOpen?: boolean; bare?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   useEffect(() => {
     try { const v = localStorage.getItem(`fold:${id}`); if (v !== null) setOpen(v === "1"); } catch { /* private mode: keep the default */ }
   }, [id]);
   return (
-    <details className="card fold" open={open} onToggle={e => {
+    <details className={bare ? "fold bare" : "card fold"} open={open} onToggle={e => {
       const o = (e.currentTarget as HTMLDetailsElement).open;
       if (o === open) return;
       setOpen(o);
