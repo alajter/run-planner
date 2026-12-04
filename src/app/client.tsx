@@ -38,7 +38,7 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 export function SettingsForm({ v }: { v: SettingsValues }) {
   const [state, action, pending] = useActionState(saveSettings, {});
   return (
-    <form action={action} className="card stack">
+    <form action={action} className="stack">
       <h2>Race</h2>
       <label>Name<input name="label" defaultValue={v.label} /></label>
       <div className="row nowrap">

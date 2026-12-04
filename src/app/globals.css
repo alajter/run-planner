@@ -5,6 +5,7 @@
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-6: 24px; --sp-8: 32px;
   --fs-xs: 13px; --fs-s: 14px; --fs: 16px; --fs-h: 19px; --fs-fig: 28px; --fs-big: 36px; --fs-hero: 48px;
   --w-regular: 400; --w-medium: 500;
+  --fs-2xs: 12px; --r-l: 20px;   /* the raised cards and their small labels */
   --ph-base: #3d7a57; --ph-build: #94692a; --ph-peak: #b23a5e; --ph-taper: #5b4cc4;   /* phases and run kinds */
   --ph-base-ink: #33694a; --ph-build-ink: #7f5a22; --ph-peak-ink: #a03353; --ph-taper-ink: #5243b5;
   --surface-2: #f4f4f2; --accent-ink: #2b3cff; --ran-o: .5;
@@ -202,31 +203,31 @@ dl.pstats .unit { font-size: var(--fs-s); color: var(--muted); }
 .seg > a.segl.on { background: var(--text); color: var(--bg); }
 
 /* ===== the status card (Today): the block at a glance ===== */
-.card.raised { background: var(--surface); border: 0; border-radius: 20px; box-shadow: var(--shadow), 0 0 0 1px var(--edge); }
+.card.raised { background: var(--surface); border: 0; border-radius: var(--r-l); box-shadow: var(--shadow), 0 0 0 1px var(--edge); }
 /* run kinds: their own shades, so a purple bar never means both "long run" and "Taper" */
 .k-easy { --k: var(--kind-easy); } .k-interval, .k-tempo { --k: var(--kind-quality); } .k-long { --k: var(--kind-long); } .k-race { --k: var(--accent); } .k-rest { --k: var(--line); }
-.tap { text-decoration: none; color: inherit; border-radius: 12px; transition: background-color .15s cubic-bezier(.2,.7,.2,1); -webkit-tap-highlight-color: transparent; }
+.tap { text-decoration: none; color: inherit; border-radius: var(--r); transition: background-color .15s cubic-bezier(.2,.7,.2,1); -webkit-tap-highlight-color: transparent; }
 .tap:hover { background: var(--surface-2); } .tap:active { background: color-mix(in srgb, var(--text) 7%, var(--surface)); }
 .tap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nw { white-space: nowrap; }
 .ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .status { display: grid; gap: 12px; }
-.status .kicker { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
-.status .lbl { font-size: 12px; font-weight: 500; color: var(--muted); }
-.status .sub { font-size: 13px; color: var(--muted); }
+.status .kicker { margin: 0; font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
+.status .lbl { font-size: var(--fs-2xs); font-weight: 500; color: var(--muted); }
+.status .sub { font-size: var(--fs-xs); color: var(--muted); }
 .status .fig { font-size: 24px; font-weight: 500; letter-spacing: -.01em; line-height: 1; }
-.status .fig small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.status .fig small { font-size: var(--fs-s); font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .st-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .st-word { margin: 4px 0 0; font-size: 32px; font-weight: 500; letter-spacing: -.025em; line-height: 1.05; display: flex; align-items: center; gap: 10px; }
 .st-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
 [data-status="ontrack"] .st-dot, [data-status="ahead"] .st-dot { background: var(--ok); }
 [data-status="behind"] .st-dot, [data-status="ease"] .st-dot { background: var(--warn); }
 [data-status="early"] .st-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); }
-.st-advice { margin: -4px 0 0; font-size: 14px; color: var(--text-2); text-wrap: pretty; }
-[data-status="behind"] .st-advice, [data-status="ease"] .st-advice { padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 9%, var(--surface)); }
+.st-advice { margin: -4px 0 0; font-size: var(--fs-s); color: var(--text-2); text-wrap: pretty; }
+[data-status="behind"] .st-advice, [data-status="ease"] .st-advice { padding: 8px 12px; border-radius: var(--r); background: color-mix(in srgb, var(--warn) 9%, var(--surface)); }
 .countdown { display: grid; justify-items: end; text-align: right; padding: 4px 8px; margin: -4px -8px 0 0; }
 .countdown b { font-size: 34px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
-.countdown span { white-space: nowrap; font-size: 12px; color: var(--muted); line-height: 1.25; margin-top: 4px; }
+.countdown span { white-space: nowrap; font-size: var(--fs-2xs); color: var(--muted); line-height: 1.25; margin-top: 4px; }
 .race-week .countdown b { color: var(--accent-ink); }
 .course { display: block; margin: 0 -8px; padding: 4px 8px 0; }
 .course-svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -259,7 +260,7 @@ dl.pstats .unit { font-size: var(--fs-s); color: var(--muted); }
 .t-line { fill: none; stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .t-a { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
 .t-b { fill: var(--text); stroke: var(--surface); stroke-width: 1.5; }
-.pair-v { display: flex; gap: 4px 8px; align-items: baseline; font-size: 14px; flex-wrap: wrap; }
+.pair-v { display: flex; gap: 4px 8px; align-items: baseline; font-size: var(--fs-s); flex-wrap: wrap; }
 .pair-v.nowrap { flex-wrap: nowrap; white-space: nowrap; } .pair-v.stack { display: grid; gap: 4px; }
 .pair-v b { font-weight: 500; }
 .s-track { fill: var(--line); } .s-zone { fill: color-mix(in srgb, var(--text) 22%, var(--line)); }
@@ -305,7 +306,7 @@ details.fold.bare { border-top: 1px solid var(--line); padding-top: var(--sp-3);
 .ready-word { font-weight: var(--w-medium); }
 .ready-line .why { margin-left: auto; }
 .week-sec { padding: 0 4px; }
-.course-cap { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.course-cap { display: block; font-size: var(--fs-2xs); color: var(--muted); margin-top: 2px; }
 .inst.three .cell:first-child { grid-column: 1 / -1; min-height: 0; }
 /* ===== Plan ===== */
 .phase-bars a { cursor: pointer; }
@@ -318,7 +319,7 @@ a.plain { text-decoration: none; color: inherit; }
 /* ===== Race ===== */
 .race-hero { display: flex; gap: var(--sp-8); }
 .race-hero > div { display: grid; gap: 2px; }
-.race-hero .lbl { font-size: 12px; color: var(--muted); }
+.race-hero .lbl { font-size: var(--fs-2xs); color: var(--muted); }
 .race-hero b { font-size: var(--fs-fig); font-weight: var(--w-medium); }
 .wide-scale .scale { max-width: 280px; }
 .block-band { position: relative; height: 22px; margin-top: 2px; }
@@ -332,3 +333,26 @@ ol.list.blocks > li:first-child { border-top: 0; }
 .watch-line { color: var(--text-2); background: var(--surface-2); border-radius: var(--r-m); padding: 4px 8px; justify-self: start; }
 ul.list.timeline > li { padding: var(--sp-2) 0; }
 ul.list.timeline > li.gel { color: var(--text-2); }
+/* ===== Runs ===== */
+ul.list.runs > li { padding: var(--sp-2) 0; }
+.run-row { display: flex; gap: var(--sp-3); align-items: stretch; }
+.run-row .kind-chip { width: 4px; background: var(--k, var(--line)); }
+.end-col { text-align: right; justify-items: end; }
+.verdict { font-weight: var(--w-medium); }
+/* ===== a run ===== */
+.run-title { font-size: var(--fs-h); }
+.stat-grid { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-2); }
+.stat-grid dt { font-size: var(--fs-2xs); color: var(--muted); }
+.stat-grid dd { margin: 0; font-size: var(--fs); font-weight: var(--w-medium); }
+ul.takeaways { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); border-top: 1px solid var(--line); padding-top: var(--sp-3); }
+ul.takeaways > li { display: grid; gap: 2px; }
+ul.takeaways > li.change > span:last-child { color: var(--text); }
+.quiet-actions .btn { border-color: transparent; background: transparent; color: var(--muted); padding-left: 0; }
+.ratio-bar { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
+.ratio-bar .safe { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--text) 20%, var(--line)); }
+.ratio-bar i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--text); }
+/* ===== Settings: groups that fold to one line ===== */
+details.group > summary { list-style: none; display: grid; gap: 2px; cursor: pointer; padding-right: var(--sp-6); position: relative; }
+details.group > summary::-webkit-details-marker { display: none; }
+details.group > summary::after { content: ""; position: absolute; right: 4px; top: 8px; width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); }
+details.group[open] > summary::after { transform: rotate(-135deg); top: 12px; }

@@ -254,6 +254,30 @@ export async function runsView(month?: string) {
   return { month: m, runs: rows.map(r => ({ id: r.id, date: r.date, title: r.title, km: r.km, did: did(r), bpk: bpk(r), strides: r.analysis?.strides?.n ?? 0 })) };
 }
 
+/** Runs as the plan saw them: grouped by plan week (newest first), each with what was asked and the debrief's verdict;
+ *  runs before the block by month underneath. */
+export async function runsByWeek(showAllEarlier = false) {
+  const { profile } = await settings();
+  const pv = await planView();
+  const t = pv.today;
+  const all = await runs();
+  const ceiling = hrZones(profile.lthr).easyCeiling;
+  const askedFor = new Map(pv.weeks.flatMap(w => w.days).filter(d => d.ran).map(d => [d.ran!.id, d]));
+  const row = (r: (typeof all)[number]) => {
+    const asked = askedFor.get(r.id) ?? null;
+    const recent = all.filter(x => x.date < r.date && x.date >= addDays(r.date, -42) && x.km >= 4);
+    const d = debrief(r, asked, ceiling, recent);
+    return { id: r.id, date: r.date, title: r.title, km: r.km, did: did(r), bpk: bpk(r), strides: r.analysis?.strides?.n ?? 0,
+      asked: asked ? { kind: asked.kind, km: asked.km } : null, verdict: d.headline, ok: d.ok || d.neutral, bpkMedian: d.bpkMedian };
+  };
+  const weeks = pv.weeks.filter(w => w.start <= t).reverse().map(w => ({
+    n: w.n, start: w.start, phase: w.phase, phaseWeek: w.phaseWeek, down: w.down, km: w.km, ranKm: Math.round((w.ranKm - w.stridesKm) * 10) / 10,
+    runs: all.filter(r => r.date >= w.start && r.date <= addDays(w.start, 6)).map(row),
+  }));
+  const before = all.filter(r => r.date < pv.settings.blockStart);
+  return { weeks, earlier: (showAllEarlier ? before : before.slice(0, 15)).map(row), earlierMore: !showAllEarlier && before.length > 15 };
+}
+
 export async function runView(id: number) {
   const { plan: s, profile } = await settings();
   const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, indoor, treadmill_set, analysis, ignored FROM runs WHERE id=?`, [id]);
