@@ -1,6 +1,6 @@
 import { progressView } from "@/lib/views";
 import { fmtTime } from "@/lib/engine/zones";
-import { dateShort, ProgressStats } from "../ui";
+import { dateShort, ProgressStats, RunsNav } from "../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ export default async function Progress() {
   const peakWeek = Math.max(1, ...v.weeks.map(w => w.km));
   return (
     <main>
-      <h1>Progress</h1>
+      <RunsNav on="trends" />
 
       <section className="card stack">
         <h2>Last 4 weeks</h2>

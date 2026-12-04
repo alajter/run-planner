@@ -3,18 +3,15 @@
 import Link from "next/link";
 import type { Status } from "@/lib/engine/status";
 import { fmtTime } from "@/lib/engine/zones";
-import { dow } from "@/lib/dates";
-import { KIND } from "./ui";
 
 type Phase = "Base" | "Build" | "Peak" | "Taper";
 interface WeekPt { n: number; phase: Phase; km: number; ran: number | null }
 export interface StatusProps {
   status: Status; pctAsked: number | null; seq: boolean[]; weeks: WeekPt[]; nextPhase: { phase: Phase; n: number } | null;
-  week: { n: number; weeks: number; phase: Phase | null; phaseWeek: number | null; phaseWeeks: number | null; down: boolean };
+  week: { n: number; weeks: number };
   daysIn: number; days: number; raceDays: number; ranKm: number; askedKm: number;
   bpk: { series: (number | null)[]; before: number | null; now: number | null } | null;
   race: { label: string; predicted: number | null; target: number | null };
-  next: { kind: string; km: number; date: string } | null;
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -110,7 +107,8 @@ function Trend({ values }: { values: (number | null)[] }) {
     </svg>);
 }
 function Scale({ pred, goal }: { pred: number; goal: number }) {
-  const lo = goal - 240, hi = goal + 240, W = 132, x = (s: number) => 4 + ((hi - s) / (hi - lo)) * (W - 8);
+  // wide enough to hold the prediction: far ahead reads as far ahead, not as pinned to the end
+  const half = Math.max(240, Math.abs(goal - pred) * 1.3), lo = goal - half, hi = goal + half, W = 132, x = (s: number) => 4 + ((hi - s) / (hi - lo)) * (W - 8);
   const xp = Math.max(4, Math.min(W - 4, x(pred))), xg = x(goal);
   return (
     <svg className="scale" viewBox={`0 0 ${W} 26`} aria-hidden="true">
@@ -124,15 +122,12 @@ const Chev = () => <svg className="ic cell-chev" viewBox="0 0 16 16" aria-hidden
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 export function StatusCard(p: StatusProps) {
-  const phase = p.week.phase;
-  const kicker = p.week.n > 0
-    ? `Week ${p.week.n} of ${p.week.weeks}${phase ? ` · ${phase} ${p.week.phaseWeek}${p.week.phaseWeeks ? ` of ${p.week.phaseWeeks}` : ""}` : ""}${p.week.down ? " · down week" : ""}`
-    : "Before the block";
+  const kicker = `The block · week ${p.week.n} of ${p.week.weeks}`;
   const missed = p.seq.filter(x => !x).length, done = p.seq.length - missed;
   const gap = p.race.predicted != null && p.race.target != null ? p.race.target - p.race.predicted : null;
-  const alt = `Course: day ${p.daysIn} of ${p.days}${phase ? `, ${phase} phase` : ""}.${p.nextPhase ? ` ${p.nextPhase.phase} starts in week ${p.nextPhase.n}.` : ""} Race in ${p.raceDays} days.`;
+  const alt = `Weekly km of the plan as a course: day ${p.daysIn} of ${p.days}.${p.nextPhase ? ` ${p.nextPhase.phase} starts in week ${p.nextPhase.n}.` : ""} Race in ${p.raceDays} days.`;
   return (
-    <section className={`card raised status${p.raceDays <= 7 ? " race-week" : ""}`} data-status={p.status.key} aria-label="Training status">
+    <section className={`card raised status${p.raceDays <= 7 ? " race-week" : ""}`} data-status={p.status.key} aria-label="The block">
       <header className="st-head">
         <div>
           <p className="kicker">{kicker}</p>
@@ -141,33 +136,23 @@ export function StatusCard(p: StatusProps) {
         <Link className="countdown tap" href="/race"><b className="num">{p.raceDays}</b><span>{p.raceDays === 1 ? "day" : "days"} to<br />the race</span></Link>
       </header>
       {p.status.advice && <p className="st-advice">{p.status.advice}</p>}
-      {p.weeks.length > 0 && <Link className="course tap" href="/plan"><Course weeks={p.weeks} daysIn={p.daysIn} days={p.days} shortfall={p.status.key === "behind"} alt={alt} /></Link>}
-      <div className="inst">
-        <Link className="cell tap" href="/plan"><Chev /><span className="lbl">Runs</span>
-          <span className="fig num">{done}<small> of {p.seq.length}</small></span>
-          <span className={`dots${p.seq.length > 20 ? " fine" : ""}`} aria-hidden="true">{p.seq.map((ok, i) => <i key={i} className={ok ? undefined : "m"} />)}</span>
-          <span className="sub">{missed ? `${missed} missed` : "none missed"}</span></Link>
-        <Link className="cell tap" href="/plan"><Chev /><span className="lbl">Km asked</span>
+      {p.weeks.length > 0 && <Link className="course tap" href="/plan">
+        <Course weeks={p.weeks} daysIn={p.daysIn} days={p.days} shortfall={p.status.key === "behind"} alt={alt} />
+        <span className="course-cap">Weekly km{p.nextPhase ? ` · ${p.nextPhase.phase} starts in week ${p.nextPhase.n}` : ""}</span></Link>}
+      <div className="inst three">
+        <Link className="cell tap" href="/plan"><Chev /><span className="lbl">Plan</span>
           {p.pctAsked != null ? <span className="ringrow"><Ring pct={p.pctAsked} /><span><span className="fig num">{p.pctAsked}<small> %</small></span>
-            <span className="sub num"><span className="nw">{r1(p.ranKm)}</span> of <span className="nw">{p.askedKm} km</span></span></span></span>
+            <span className="sub num">{done} of {p.seq.length} runs{missed ? <span className="warn"> · {missed} missed</span> : ""}</span></span></span>
             : <span className="sub">Nothing asked yet</span>}</Link>
-        <Link className="cell tap" href="/progress"><Chev /><span className="lbl">Beats per km</span>
+        <Link className="cell tap" href="/progress"><Chev /><span className="lbl">Fitness</span>
           {p.bpk && <Trend values={p.bpk.series} />}
           {p.bpk?.now != null ? <span className="pair-v num nowrap">{p.bpk.before != null && <><span className="muted">{Math.round(p.bpk.before)}</span><span className="muted">→</span></>}
-            <b>{Math.round(p.bpk.now)}</b></span> : <span className="sub">Not enough runs yet</span>}
-          <span className="sub nw">lower is fitter</span></Link>
-        <Link className="cell tap" href="/race"><Chev /><span className="lbl">Half · predicted</span>
+            <b>{Math.round(p.bpk.now)}</b><span className="muted">beats/km</span></span> : <span className="sub">Not enough runs yet</span>}</Link>
+        <Link className="cell tap" href="/race"><Chev /><span className="lbl">Race</span>
           {p.race.predicted != null && p.race.target != null && <Scale pred={p.race.predicted} goal={p.race.target} />}
           {p.race.predicted != null ? <span className="pair-v num stack"><b>{fmtTime(p.race.predicted)}</b>
-            {gap != null && <span className={gap >= 0 ? "muted" : "warn"}>{gap >= 0 ? `${mmss(gap)} under goal` : `${mmss(-gap)} over`}</span>}</span>
-            : <span className="sub">No prediction yet</span>}
-          {p.race.target != null && <span className="sub num">goal {fmtTime(p.race.target)}</span>}</Link>
+            {gap != null && <span className={gap >= 0 ? "muted" : "warn"}>{gap >= 0 ? `${mmss(gap)} under` : `${mmss(-gap)} over`}</span>}</span>
+            : <span className="sub">No prediction yet</span>}</Link>
       </div>
-      {p.next && <Link className="next tap" href="/plan"><span className={`kind-chip k-${p.next.kind}`} aria-hidden="true" />
-        <span className="next-t"><span className="lbl">Next</span>
-          <b><span className="nw">{KIND[p.next.kind]} {p.next.km} km</span> · <span className="nw">{dow(p.next.date)}</span></b>
-          {p.nextPhase && <span className="sub">{p.nextPhase.phase} starts in week {p.nextPhase.n}</span>}</span>
-        <svg className="ic chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></Link>}
     </section>);
 }
-

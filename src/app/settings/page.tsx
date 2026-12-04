@@ -19,7 +19,6 @@ export default async function Settings() {
   const set = (v?: string, min = 1) => ((v ?? "").length >= min ? "set" : "missing");
   return (
     <main>
-      <h1>Settings</h1>
 
       <SettingsForm v={{ label: plan.race.label, date: plan.race.date, km: plan.race.km, target: plan.race.target,
         longMaxKm: plan.longMaxKm, volumeHoldKm: plan.volumeHoldKm, lthr: profile.lthr,
