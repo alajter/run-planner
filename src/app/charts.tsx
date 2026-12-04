@@ -109,9 +109,9 @@ export function Spark({ values, label }: { values: (number | null)[]; label: str
 }
 
 /** The race course as an elevation profile, its climbs shaded and the gels marked; flat when there is no course. */
-export function RaceCourse({ points, raceKm, blocks, gels }: {
+export function RaceCourse({ points, raceKm, hills, gels }: {
   points: { km: number; ele: number }[]; raceKm: number;
-  blocks: { kind: string; from: number; to: number; big: boolean }[]; gels: { km: number }[];
+  hills: { from: number; to: number; big: boolean }[]; gels: { km: number }[];
 }) {
   const W = 600, H = 104, top = 18, base = 100;
   const flat = points.length < 2;
@@ -122,7 +122,6 @@ export function RaceCourse({ points, raceKm, blocks, gels }: {
   const Y = (e: number) => base - ((e - lo) / span) * (base - top);
   const line = flat ? `M0 ${base - 8}L${W} ${base - 8}` : "M" + points.map(p => `${((p.km / len) * W).toFixed(1)} ${Y(p.ele).toFixed(1)}`).join("L");
   const ticks = [5, 10, 15, 20].filter(k => k < raceKm);
-  const hills = blocks.filter(b => b.kind === "climb");
   return (
     <figure className="flush">
       <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img"
