@@ -37,7 +37,7 @@ export function DayLine({ d, easyCeiling, paces, today, easyOnce = false }: { d:
   const showT = !(easyOnce && (d.kind === "easy" || d.kind === "long"));
   const mark = d.status === "missed" ? <span className="dot warn" role="img" aria-label="missed" /> : null;
   return (
-    <div className={`day${d.date === today ? " today" : ""}`}>
+    <div id={`d-${d.date}`} className={`day${d.date === today ? " today" : ""}`}>
       <span className="muted small">{dow(d.date)} {Number(d.date.slice(8))}</span>
       <span>
         {mark} {KIND[d.kind]} {d.km} km{d.strides ? " + strides" : ""}
@@ -76,9 +76,9 @@ export function Limits({ limits, binding, note, title = true }: { limits: import
     </div>);
 }
 
-/** The week at a glance: seven cells, run days filled once run, today marked with the now square. */
 /** The week as seven tiles: the bar's height is the km, its colour the kind of run; done is solid, planned an outline. */
-export function WeekStrip({ start, days, today }: { start: string; days: DaySession[]; today: string }) {
+/** Each tile opens its day: a run that's done opens the run, a planned day its line in the plan. */
+export function WeekStrip({ start, days, today, week }: { start: string; days: DaySession[]; today: string; week: number }) {
   const cells = [...Array(7)].map((_, i) => { const date = addDays(start, i); return { date, d: days.find(x => x.date === date) ?? null }; });
   const max = Math.max(1, ...cells.map(c => (c.d ? Math.max(c.d.km, c.d.ran?.km ?? 0) : 0)));
   const kinds = [...new Set(cells.flatMap(c => (c.d ? [c.d.kind] : [])))];
@@ -88,8 +88,8 @@ export function WeekStrip({ start, days, today }: { start: string; days: DaySess
         const state = !d ? "rest" : d.status === "done" ? "done" : d.status === "missed" ? "missed" : "planned";
         const label = `${dow(date)} ${Number(date.slice(8))}: ${d ? `${KIND[d.kind]} ${d.km} km${d.ran ? `, ran ${d.ran.km} km` : d.status === "missed" ? ", missed" : ""}` : "rest"}`;
         const km = d ? (d.ran ? d.ran.km : d.km) : 0;
-        return (
-          <li key={date} className={`wcell ${state}${d ? ` k-${d.kind}` : ""}${date === today ? " is-today" : ""}`} aria-current={date === today ? "date" : undefined}>
+        const href = d?.ran ? `/runs/${d.ran.id}` : d ? `/plan?w=${week}#d-${date}` : null;
+        const body = <>
             <span className="sr-only">{label}</span>
             <span className="wday" aria-hidden="true">{dow(date).slice(0, 1)}</span>
             <span className="wbar-t" aria-hidden="true">
@@ -97,6 +97,10 @@ export function WeekStrip({ start, days, today }: { start: string; days: DaySess
               {state === "done" && <em><svg className="ic" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg></em>}
             </span>
             <span className="wkm num" aria-hidden="true">{d ? (km % 1 ? km.toFixed(1) : km) : "·"}{state === "missed" && <span className="dot warn" />}</span>
+          </>;
+        return (
+          <li key={date} className={`wcell ${state}${d ? ` k-${d.kind}` : ""}${date === today ? " is-today" : ""}`} aria-current={date === today ? "date" : undefined}>
+            {href ? <Link href={href} className="wtap">{body}</Link> : <span className="wtap">{body}</span>}
           </li>);
       })}
     </ol>

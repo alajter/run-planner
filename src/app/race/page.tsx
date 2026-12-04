@@ -55,7 +55,7 @@ export default async function Race({ searchParams }: { searchParams: Promise<{ b
         <div className="between"><h2 className="flush">Course</h2><span className="small muted num">{p.hasCourse ? `+${p.gain} m` : "flat"}</span></div>
         <RaceCourse points={v.course?.points ?? []} raceKm={v.race.km} gels={p.gels} blocks={p.blocks}
           hills={p.blocks.flatMap<{ from: number; to: number; big: boolean }>(b => b.kind === "hill" ? [{ from: b.from, to: b.to, big: true }] : b.hills.filter(x => x.dir === "up").map(x => ({ from: x.from, to: x.to, big: false })))} />
-        {!v.course && <span className="small muted">Flat until you pick a run on this course (Course and gels, below).</span>}
+        {!v.course && <span className="small muted">Flat until you pick a run on this course. <a href="#course-gels">Pick the run ›</a></span>}
       </section>
 
       {/* each block once: what to run, and what to set on the watch for it */}
@@ -87,7 +87,7 @@ export default async function Race({ searchParams }: { searchParams: Promise<{ b
         </ul>
       </section>
 
-      <details className="card">
+      <details className="card" id="course-gels" open={!v.course}>
         <summary className="small">Course and gels ›</summary>
         <div className="stack mt-3">
           <CourseForm runs={v.candidates} current={v.course?.runId ?? null} />

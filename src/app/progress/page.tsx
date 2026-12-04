@@ -1,6 +1,7 @@
 import { progressView } from "@/lib/views";
 import { fmtTime } from "@/lib/engine/zones";
 import { dateShort, ProgressStats, RunsNav } from "../ui";
+import { SyncButton } from "../client";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function Progress() {
   return (
     <main>
       <RunsNav on="trends" />
+      {v.points.length < 2 && <div className="empty"><span className="muted">Trends need a few runs of 4 km or more. Sync to bring them in from Runalyze.</span><SyncButton /></div>}
 
       <section className="card raised stack">
         {drop != null && <span className="day-title">{drop < 0 ? "Fitter" : drop > 0 ? "Not fitter yet" : "Holding"}</span>}

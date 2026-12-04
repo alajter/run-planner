@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { todayView } from "@/lib/views";
 import { fmtPace, parseTime } from "@/lib/engine/zones";
-import { KIND, steps, target, WeekStrip } from "./ui";
-import { Fold } from "./client";
+import { dateShort, KIND, steps, target, WeekStrip } from "./ui";
+import { Fold, SyncButton } from "./client";
 import { dow } from "@/lib/dates";
 import { Gauge } from "./charts";
 import { StatusCard } from "./status";
@@ -66,7 +66,7 @@ export default async function Today() {
             {rd.score != null && <Gauge score={rd.score} tone={tone} dim={!sleepIn} small />}
             <span className="stack tight"><span className={`ready-word ${tone === "ok" ? "go" : tone}`}>{!s && rd.verdict === "green" ? "Recovered" : rd.word}</span>
               {s && rd.verdict !== "green" && <span className="small">{rd.advice}</span>}
-              {!sleepIn && <span className="small muted">Without last night&apos;s sleep (not synced yet)</span>}</span>
+</span>
             <span className="small muted why">Why</span>
           </div>}>
           {rd.reasons.map(r => <span key={r.key} className={`small ${r.level === "act" ? "warn" : ""}`}>{r.text}</span>)}
@@ -83,13 +83,20 @@ export default async function Today() {
           {!sleepIn && v.overnight.sleep && <span className="small muted">Sleep {hm(v.overnight.sleep.minutes)}, the night to {v.overnight.sleep.date.slice(5)}: last night isn&apos;t synced yet, so it isn&apos;t scored.</span>}
           {v.acwr != null && v.acwr > 1.3 && <span className="small warn">Runalyze&apos;s load ratio is {v.acwr.toFixed(2)}, above 1.3: keep the easy days easy.</span>}
         </Fold>}
+        {!a && !sleepIn && <div className="between"><span className="small muted">Without last night&apos;s sleep (not synced yet)</span><SyncButton small /></div>}
       </section>
 
       {/* 2 · this week */}
       {cw && v.week && <section className="week-sec stack">
         <div className="between"><h2 className="flush">Week {cw.n} · {cw.phase} {cw.phaseWeek} of {v.block.weeks.filter(w => w.phase === cw.phase).length}{cw.down ? " · down week" : ""}</h2>
           <span className="small muted num">{weekKm} of {cw.km} km</span></div>
-        <WeekStrip start={v.week.start} days={v.week.days} today={v.today} />
+        <WeekStrip week={cw.n} start={v.week.start} days={v.week.days} today={v.today} />
+      </section>}
+
+      {v.progress.week === 0 && <section className="card stack">
+        <h2 className="flush">The plan starts {dateShort(v.settings.blockStart)}</h2>
+        <span className="small">{v.progress.weeks} weeks to {v.race.label}, {v.race.days} days away. Runs before then size the first weeks.</span>
+        <Link href="/plan" className="small">See the plan ›</Link>
       </section>}
 
       {/* 3 · the block: on course for race day? */}

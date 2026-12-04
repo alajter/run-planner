@@ -3,9 +3,9 @@
 import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
 import { changePassphrase, login, saveRaceDay, saveSettings, saveTimeZone, saveToken, setCourse, setIgnored, setTreadmill, syncNow, testToken } from "./actions";
 
-export function SyncButton() {
+export function SyncButton({ small = false }: { small?: boolean }) {
   const [pending, start] = useTransition();
-  return <button className="btn" disabled={pending} onClick={() => start(() => syncNow())}>{pending ? "Syncing…" : "Sync"}</button>;
+  return <button className={`btn${small ? " sm" : ""}`} disabled={pending} onClick={() => start(() => syncNow())}>{pending ? "Syncing…" : "Sync"}</button>;
 }
 
 export function IgnoreButton({ id, ignored }: { id: number; ignored: boolean }) {
@@ -23,7 +23,7 @@ export function TreadmillButton({ id, treadmill }: { id: number; treadmill: bool
 export function LoginForm() {
   const [state, action, pending] = useActionState(login, undefined);
   return (
-    <form action={action} className="card stack">
+    <form action={action} className="card raised stack">
       <label>Passphrase<input name="passphrase" type="password" autoComplete="current-password" required autoFocus /></label>
       {state?.error && <span className="bad small">{state.error}</span>}
       <button className="btn primary" disabled={pending}>Sign in</button>

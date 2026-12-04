@@ -18,7 +18,9 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const PH = { Base: "base", Build: "build", Peak: "peak", Taper: "taper" } as const;
 
 // ---- the course ----
-const VW = 320, YB = 66, H = 46, X0 = 2, XF = 294;
+const VW = 320, VH = 92, YB = 66, H = 46, X0 = 2, XF = 294;
+// labels sit in HTML over the SVG, placed in % of it, so they keep their size on a wide screen
+const pc = (n: number, of: number) => `${r1((100 * n) / of)}%`;
 function curve(kms: number[], max: number, xs: (i: number) => number): [number, number][] {
   const y = (km: number) => YB - (km / max) * H;
   const pts: [number, number][] = [[X0, y(kms[0] * 0.5)], ...kms.map((k, i) => [xs(i), y(k)] as [number, number]), [XF, y(kms[kms.length - 1] * 0.4)]];
@@ -58,7 +60,8 @@ function Course({ weeks, daysIn, days, shortfall, alt }: { weeks: WeekPt[]; days
   const lx = late ? xt - 10 : xt, anchor = late ? "end" : "middle";
   const ly = Math.min(yt - 12, ...plan.concat(act).filter(p => p[0] >= lx - 40 && p[0] <= lx + 40).map(p => p[1] - 6));
   return (
-    <svg className="course-svg" viewBox={`0 0 ${VW} 92`} role="img" aria-label={alt}>
+    <div className="course-fig">
+    <svg className="course-svg" viewBox={`0 0 ${VW} ${VH}`} role="img" aria-label={alt}>
       <defs>
         <clipPath id="c-plan"><path d={area(plan)} /></clipPath>
         <clipPath id="c-ran"><path d={area(act)} /></clipPath>
@@ -72,15 +75,18 @@ function Course({ weeks, daysIn, days, shortfall, alt }: { weeks: WeekPt[]; days
       {shortfall && <path className="plan-line" d={path(plan.filter(p => p[0] <= xt))} />}
       <line className="c-base" x1={X0} x2={XF + 22} y1={YB} y2={YB} />
       {spans.slice(1).map(sp => <line key={sp.p} className="c-sep" x1={r1(sp.a)} x2={r1(sp.a)} y1={YB} y2={YB + 18} />)}
-      {spans.map(sp => <text key={sp.p} className="c-lbl" x={r1(sp.a + (sp.a > X0 ? 4 : 0))} y={YB + 15} fill={`var(--ph-${PH[sp.p]}-ink)`}>{sp.p}</text>)}
-      <g className="c-finish"><line x1={XF} x2={XF} y1={20} y2={YB} /><rect x={XF} y={20} width={20} height={10} rx={1} fill="url(#c-chk)" />
-        <text x={XF + 10} y={13} textAnchor="middle">Race</text></g>
+      <g className="c-finish"><line x1={XF} x2={XF} y1={20} y2={YB} /><rect x={XF} y={20} width={20} height={10} rx={1} fill="url(#c-chk)" /></g>
       <g className="you">
         <line className="today" x1={r1(xt)} x2={r1(xt)} y1={r1(yt)} y2={YB} />
         <circle cx={r1(xt)} cy={r1(yt)} r={4.5} className="pin" />
-        <text x={r1(lx)} y={r1(ly)} textAnchor={anchor} className="you-l">You · day {daysIn}</text>
       </g>
-    </svg>);
+    </svg>
+    <span aria-hidden="true">
+      {spans.map(sp => <span key={sp.p} className="c-lbl" style={{ left: pc(sp.a + (sp.a > X0 ? 4 : 0), VW), top: pc(YB + 4, VH), color: `var(--ph-${PH[sp.p]}-ink)` }}>{sp.p}</span>)}
+      <span className="c-lbl c-race" style={{ left: pc(XF + 10, VW), top: pc(15, VH) }}>Race</span>
+      <span className={`c-lbl you-l ${anchor}`} style={{ left: pc(lx, VW), top: pc(ly + 3, VH) }}>You · day {daysIn}</span>
+    </span>
+    </div>);
 }
 
 // ---- the four instruments ----
