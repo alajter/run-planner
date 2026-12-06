@@ -65,7 +65,8 @@ export async function saveSettings(_: unknown, form: FormData): Promise<{ error?
     await setSetting("plan", { ...plan,
       race: { label: String(form.get("label") ?? plan.race.label).slice(0, 60), date, km: num("km", 3, 50), target },
       blockStart, weekStartDow, longRunDow,
-      longMaxKm: num("longMaxKm", 8, 35), volumeHoldKm: num("volumeHoldKm", 10, 120) });
+      longMaxKm: num("longMaxKm", 8, 35), volumeHoldKm: num("volumeHoldKm", 10, 120),
+      rules: form.get("rules") === "conservative" ? "conservative" : "generic" });
     await setSetting("profile", { ...profile, lthr: num("lthr", 100, 220) });
   } catch (e) {
     return { error: (e as Error).message };

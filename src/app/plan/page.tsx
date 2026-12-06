@@ -72,6 +72,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ w
         <summary className="small">How the plan is built ›</summary>
         <p className="small muted">The long run grows at most {Math.round((RULES.longStep - 1) * 100)} % a week, to {v.settings.longMaxKm} km; every {RULES.downEvery}th
           week is a down week; weeks stay at or under {v.settings.volumeHoldKm} km until three of four reach it; each week is sized from what you actually ran.
+          {v.settings.rules === "conservative" ? " Conservative rules (Settings): weeks grow up to 12 % but the long run shrinks with a capped week, easy runs are trimmed over a load ratio of 1.25, and the taper is three weeks on a long block." : ""}
           {v.progress.stridesKm > 0 ? ` Strides and walk-backs (${v.progress.stridesKm} km so far) don't count toward the km asked.` : ""}</p>
       </details>
     </main>
