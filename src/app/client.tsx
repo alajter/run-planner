@@ -31,7 +31,7 @@ export function LoginForm() {
 }
 
 export interface SettingsValues { label: string; date: string; km: number; target: string; longMaxKm: number; volumeHoldKm: number; lthr: number;
-  blockStart: string; weekStartDow: number; longRunDow: number }
+  blockStart: string; weekStartDow: number; longRunDow: number; rules: "generic" | "conservative" }
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -56,6 +56,12 @@ export function SettingsForm({ v }: { v: SettingsValues }) {
       <label>Block starts (moved back to the first day of its week)<input name="blockStart" type="date" defaultValue={v.blockStart} /></label>
       <span className="small muted">The other runs fall every second day after the long run. Days already asked keep their sessions.</span>
       <h2 className="mt-3">Limits</h2>
+      <label>Plan rules<select name="rules" defaultValue={v.rules}>
+        <option value="generic">Generic</option>
+        <option value="conservative">Conservative</option></select></label>
+      <span className="small muted">Generic: weeks grow up to 10 %, easy runs trimmed over a load ratio of 1.3, a two-week taper.
+        Conservative, for coming back from an injury: the long run gets a bigger share of the week and shrinks when the week is capped,
+        easy runs trimmed over 1.25, a three-week taper on a block of 16 weeks or more. Days already asked keep their sessions.</span>
       <div className="row nowrap">
         <label className="grow">Longest long run (km)<input name="longMaxKm" type="number" step="0.5" defaultValue={v.longMaxKm} /></label>
         <label className="grow">Weekly km cap (until 3 of 4 weeks reach it)<input name="volumeHoldKm" type="number" step="1" defaultValue={v.volumeHoldKm} /></label>

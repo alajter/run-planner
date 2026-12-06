@@ -23,10 +23,10 @@ export default async function Settings() {
     <main>
       {/* four groups, each a one-line summary until opened: race and training first, diagnostics last */}
       <details className="card group" open>
-        <summary><b>Race and training</b><span className="small muted">{plan.race.label} · {dateShort(plan.race.date)} · {plan.race.target} · LTHR {profile.lthr}</span></summary>
+        <summary><b>Race and training</b><span className="small muted">{plan.race.label} · {dateShort(plan.race.date)} · {plan.race.target} · LTHR {profile.lthr}{plan.rules === "conservative" ? " · conservative" : ""}</span></summary>
         <div className="mt-3"><SettingsForm v={{ label: plan.race.label, date: plan.race.date, km: plan.race.km, target: plan.race.target,
           longMaxKm: plan.longMaxKm, volumeHoldKm: plan.volumeHoldKm, lthr: profile.lthr,
-          blockStart: plan.blockStart, weekStartDow: plan.weekStartDow, longRunDow: plan.longRunDow ?? plan.weekStartDow }} /></div>
+          blockStart: plan.blockStart, weekStartDow: plan.weekStartDow, longRunDow: plan.longRunDow ?? plan.weekStartDow, rules: plan.rules ?? "generic" }} /></div>
       </details>
 
       <details className="card group">
