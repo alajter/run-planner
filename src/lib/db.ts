@@ -53,6 +53,7 @@ const SCHEMA = [
 const COLUMNS: [string, string, string][] = [
   ["runs", "indoor", "INTEGER"],          // 1: recorded without GPS (a treadmill), from the sync
   ["runs", "treadmill_set", "INTEGER"],   // 1 or 0: set by hand on the run page, over the sync's guess
+  ["runs", "wind", "REAL"],               // km/h at the start, from Runalyze's weather lookup
 ];
 
 /** Create the tables and add any later columns: safe to run on any database, any number of times. */

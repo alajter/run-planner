@@ -13,7 +13,7 @@ export interface Analysis {
   series?: [number, number, number, number][];
 }
 
-export const ANALYSIS_VERSION = 2;
+export const ANALYSIS_VERSION = 3;   // 3: the sync also stores the wind
 const SMOOTH_S = 5;            // speed smoothed over 5 s
 const BURST = 1.35;            // a stride runs ≥35 % faster than the easy running around it
 const BURST_MIN_S = 8, BURST_MAX_S = 45;

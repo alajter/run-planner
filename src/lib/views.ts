@@ -35,7 +35,7 @@ const toRun = ({ indoor, treadmill_set, ...r }: DbRun): RunRow & { title: string
 
 export async function runs(from?: string) {
   const rows = await all<DbRun>(
-    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, indoor, treadmill_set, analysis FROM runs
+    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, analysis FROM runs
      WHERE ignored=0 ${from ? "AND date>=?" : ""} ORDER BY date DESC, datetime DESC`, from ? [from] : []);
   return rows.map(toRun);
 }
@@ -280,7 +280,7 @@ export async function runsByWeek(showAllEarlier = false) {
 
 export async function runView(id: number) {
   const { plan: s, profile } = await settings();
-  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, indoor, treadmill_set, analysis, ignored FROM runs WHERE id=?`, [id]);
+  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, analysis, ignored FROM runs WHERE id=?`, [id]);
   if (!r) return null;
   const run = toRun(r);
   const weeks = await plannedWeeks(s, await runs(addDays(s.blockStart, -35)), today(), await loadInput(today()));
