@@ -29,3 +29,19 @@ describe("debrief in the heat", () => {
   it("the same run in the evening is harder than asked", () =>
     expect(debrief(run({ datetime: "2026-11-15T18:00:00Z" }), asked, 145, []).headline).toBe("Harder than asked"));
 });
+
+describe("debrief in the wind", () => {
+  const cool = { temp: 15, datetime: "2026-12-08T17:00:00+02:00" };
+  it("a few beats over on a windy day reads neutral, and says where the wind comes from", () => {
+    const d = debrief(run({ ...cool, hr: 150, wind: 22 }), asked, 145, []);
+    expect(d.headline).toBe("A touch hard: the wind");
+    expect(d.neutral).toBe(true);
+    expect(d.change[0].text).toMatch(/^Wind 22 km\/h where you started/);
+  });
+  it("a light wind changes nothing", () =>
+    expect(debrief(run({ ...cool, hr: 150, wind: 12 }), asked, 145, []).headline).toBe("Harder than asked"));
+  it("no wind indoors", () =>
+    expect(debrief(run({ ...cool, hr: 150, wind: 22, treadmill: true }), asked, 145, []).headline).toBe("Harder than asked"));
+  it("well over the ceiling is still harder than asked", () =>
+    expect(debrief(run({ ...cool, hr: 156, wind: 30 }), asked, 145, []).headline).toBe("Harder than asked"));
+});
