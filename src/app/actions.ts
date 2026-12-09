@@ -10,6 +10,7 @@ import { COOKIE, sign } from "@/lib/session";
 import { checkPassphrase, runalyzeToken, setPassphrase, setRunalyzeToken } from "@/lib/secrets";
 import { Runalyze, type RDetail } from "@/lib/runalyze";
 import { coursePoints, type Course } from "@/lib/engine/race";
+import { parseGpx } from "@/lib/engine/gpx";
 import { settings } from "@/lib/views";
 import { parseTime } from "@/lib/engine/zones";
 
@@ -138,13 +139,30 @@ export async function setCourse(_: unknown, form: FormData): Promise<{ error?: s
     const st = a.streams;
     const points = st?.distance && st.elevation_original ? coursePoints(st.distance, st.elevation_original) : [];
     if (points.length < 10) return { error: "Runalyze has no elevation for that run." };
-    const course: Course = { runId: id, title: r.title ?? "Run", date: r.date, points };
+    const course: Course = { runId: id, title: r.title ?? "Run", date: r.date, points, source: "run" };
     await setSetting("course", course);
   } catch (e) {
     return { error: (e as Error).message };
   }
   revalidatePath("/race");
   return { ok: "Course saved." };
+}
+
+/** A course from a GPX file (the official route, say): only its profile is kept, the positions are dropped. */
+export async function uploadCourse(_: unknown, form: FormData): Promise<{ error?: string; ok?: string }> {
+  const f = form.get("gpx");
+  if (!(f instanceof File) || f.size === 0) return { error: "Pick a GPX file first." };
+  if (f.size > 900_000) return { error: "That file is over 900 KB: a course GPX is usually far smaller. Simplify it (fewer points) and try again." };
+  const g = parseGpx(await f.text());
+  if (g.dist.length < 10) return { error: "No track or route points in that file." };
+  if (g.withEle < g.dist.length * 0.8) return { error: "That file has no heights for most of its points, so it can't give a profile." };
+  const km = g.dist[g.dist.length - 1] / 1000;
+  if (km < 1 || km > 60) return { error: `That track is ${km.toFixed(1)} km: not a race course.` };
+  const points = coursePoints(g.dist, g.ele);
+  const course: Course = { runId: null, title: (g.name ?? f.name.replace(/\.gpx$/i, "")).slice(0, 80), date: null, points, source: "gpx", km: Math.round(km * 100) / 100 };
+  await setSetting("course", course);
+  revalidatePath("/race");
+  return { ok: `Course saved from the file: ${km.toFixed(2)} km, stretched to the race distance.` };
 }
 
 export async function saveRaceDay(_: unknown, form: FormData): Promise<{ error?: string; ok?: string }> {

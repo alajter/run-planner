@@ -363,7 +363,7 @@ export async function raceView(by: "goal" | "predicted") {
     [Math.round(s.race.km * 0.8 * 10) / 10]);
   return {
     today: t, race: s.race, days: daysBetween(t, s.race.date), lthr: profile.lthr, raceDay: rd, by: target === goal ? "goal" as const : "predicted" as const,
-    goal, predicted, course: course ? { runId: course.runId, title: course.title, date: course.date, points: course.points } : null,
+    goal, predicted, course: course ? { runId: course.runId, title: course.title, date: course.date, points: course.points, source: course.source } : null,
     plan: racePlan({ raceKm: s.race.km, target, lthr: profile.lthr, points: course?.points ?? [], gelEvery: rd.gelEvery }),
     candidates,
   };
