@@ -1,7 +1,7 @@
 "use client";
 // The interactive bits: sync, ignore, login and settings forms.
 import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
-import { changePassphrase, login, saveRaceDay, saveSettings, saveTimeZone, saveToken, setCourse, setIgnored, setTreadmill, syncNow, testToken } from "./actions";
+import { changePassphrase, login, saveRaceDay, uploadCourse, saveSettings, saveTimeZone, saveToken, setCourse, setIgnored, setTreadmill, syncNow, testToken } from "./actions";
 
 export function SyncButton({ small = false }: { small?: boolean }) {
   const [pending, start] = useTransition();
@@ -145,6 +145,18 @@ export function CourseForm({ runs, current }: { runs: { id: number; date: string
         </select></label>
       <Msg s={state} />
       <button className="btn self-start" disabled={pending}>{pending ? "Reading the course…" : "Use this course"}</button>
+    </form>);
+}
+
+export function GpxCourseForm() {
+  const [state, action, pending] = useActionState(uploadCourse, null);
+  return (
+    <form action={action} className="stack">
+      <label>Or from a GPX file (the official route, say)
+        <input name="gpx" type="file" accept=".gpx,application/gpx+xml" /></label>
+      <span className="small muted">Only the profile is kept: distance and height. A file&apos;s heights often come from a map and smooth out short climbs; a run recorded with a barometer reads them better.</span>
+      <Msg s={state} />
+      <button className="btn self-start" disabled={pending}>{pending ? "Reading the file…" : "Use this file"}</button>
     </form>);
 }
 

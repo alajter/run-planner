@@ -9,7 +9,8 @@
 // LTHR, and one line on how to run it.
 
 export interface CoursePoint { km: number; ele: number }
-export interface Course { runId: number; title: string; date: string; points: CoursePoint[] }
+/** A course read from a run on Runalyze (runId) or from a GPX file (runId null, date null). */
+export interface Course { runId: number | null; title: string; date: string | null; points: CoursePoint[]; source?: "run" | "gpx"; km?: number }
 /** How each 100 m is read while finding the hills. */
 type Piece = "start" | "steady" | "climb" | "descent" | "finish";
 export type BlockKind = "start" | "settle" | "hill" | "hold" | "finish";
