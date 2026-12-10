@@ -13,8 +13,9 @@ export interface Analysis {
   series?: [number, number, number, number][];
 }
 
-export const ANALYSIS_VERSION = 3;   // 3: the sync also stores the wind
-const SMOOTH_S = 5;            // speed smoothed over 5 s
+export const ANALYSIS_VERSION = 4;   // 3: the sync also stores the wind; 4: strides found in sparse streams
+const SMOOTH_S = 5;            // speed smoothed over ±5 s of the clock, not ±5 samples: Runalyze sends at most
+                               // 1,000 points a run, so an hour's run comes one point every ~4 s
 const BURST = 1.35;            // a stride runs ≥35 % faster than the easy running around it
 const BURST_MIN_S = 8, BURST_MAX_S = 45;
 const SET_GAP_S = 180;         // bursts closer than this belong to one set
@@ -76,14 +77,19 @@ function detect(s: Streams): Analysis {
   const t = s.time ?? [], d = s.distance ?? [], hr = s.heart_rate ?? [], cad = s.cadence ?? [];
   const n = Math.min(t.length, d.length);
   const none: Analysis = { v: ANALYSIS_VERSION, easy: null, strides: null };
-  if (n < 600) return none;
+  if (n < 300 || t[n - 1] - t[0] < EASY_MIN_S) return none;
   // speed (m/s) per sample, smoothed
   const scale = d[n - 1] > 100 ? 1 : 1000;
   const sp: number[] = new Array(n).fill(0);
+  let a = 0, b = 0;
   for (let i = 0; i < n; i++) {
-    const a = Math.max(0, i - SMOOTH_S), b = Math.min(n - 1, i + SMOOTH_S);
-    const dt = t[b] - t[a];
-    sp[i] = dt > 0 ? ((d[b] - d[a]) * scale) / dt : 0;
+    while (t[a] < t[i] - SMOOTH_S) a++;
+    if (b < i) b = i;
+    while (b < n - 1 && t[b + 1] <= t[i] + SMOOTH_S) b++;
+    // sparse points: at least the neighbours on each side
+    const lo = Math.min(a, Math.max(0, i - 1)), hi = Math.max(b, Math.min(n - 1, i + 1));
+    const dt = t[hi] - t[lo];
+    sp[i] = dt > 0 ? ((d[hi] - d[lo]) * scale) / dt : 0;
   }
   // the easy running's speed: the median of the moving samples in the run's middle stretch
   const base = median(sp.slice(Math.floor(n * 0.1), Math.floor(n * 0.6)).filter(v => v > 1.2));

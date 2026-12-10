@@ -26,4 +26,13 @@ describe("analyze", () => {
     const a = analyze(run.streams);
     expect(a.series!.length).toBeGreaterThan(run.km * 10 - 2);
   });
+
+  it("finds the same strides when the stream comes one point every 4 s (Runalyze's 1,000-point cap)", () => {
+    const sparse = Object.fromEntries(Object.entries(run.streams).map(([k, v]) => [k, (v as unknown[]).filter((_, i) => i % 4 === 0)]));
+    const a = analyze(sparse);
+    expect(a.easy).not.toBeNull();
+    expect(a.strides!.n).toBe(6);
+    expect(a.easy!.km).toBeGreaterThan(run.km - 1.6);
+    expect(a.easy!.km).toBeLessThan(run.km - 0.6);
+  });
 });
