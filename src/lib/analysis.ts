@@ -16,7 +16,7 @@ export interface Analysis {
   route?: [number, number][];
 }
 
-export const ANALYSIS_VERSION = 5;   // 3: the sync also stores the wind; 4: strides found in sparse streams; 5: the route
+export const ANALYSIS_VERSION = 6;   // 3: the sync also stores the wind; 4: strides found in sparse streams; 5: the route; 6: the place name
 const SMOOTH_S = 5;            // speed smoothed over ±5 s of the clock, not ±5 samples: Runalyze sends at most
                                // 1,000 points a run, so an hour's run comes one point every ~4 s
 const BURST = 1.35;            // a stride runs ≥35 % faster than the easy running around it

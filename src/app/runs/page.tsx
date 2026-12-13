@@ -15,7 +15,7 @@ function RunRow({ r }: { r: Row }) {
         <span className="kind-chip" aria-hidden="true" />
         <span className="stack tight grow">
           <span><span className="muted small">{dow(r.date)} {Number(r.date.slice(8))}</span>{" "}
-            <b className="num">{r.km.toFixed(1)} km</b>{r.strides ? <span className="muted small"> · {r.did.km.toFixed(1)} + {r.strides}× strides</span> : null}</span>
+            <b className="num">{r.km.toFixed(1)} km</b>{r.where ? <span className="muted small"> · {r.where}</span> : null}{r.strides ? <span className="muted small"> · {r.did.km.toFixed(1)} + {r.strides}× strides</span> : null}</span>
           <span className="small muted num">{fmtPace(r.did.pace)}/km{r.did.hr ? ` · ${r.did.hr} bpm` : ""}{r.bpk ? ` · ${r.bpk} b/km` : ""}
             {r.bpk && r.bpkMedian && r.bpk > r.bpkMedian ? <span className="warn"> · above median {r.bpkMedian}</span> : null}</span>
         </span>
