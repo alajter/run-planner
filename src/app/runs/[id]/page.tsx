@@ -24,6 +24,7 @@ export default async function Run({ params }: { params: Promise<{ id: string }> 
     <main>
       <div className="top"><Link href="/runs" className="small muted">‹ Runs</Link></div>
       <h2 className="flush run-title">{dow(r.date)} {dateShort(r.date)} · {r.title} {r.km.toFixed(1)} km</h2>
+      {v.where && <span className="small muted">{v.where}</span>}
 
       {/* the verdict and what to take from it, first */}
       <section className="card raised stack">

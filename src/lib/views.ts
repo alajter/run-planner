@@ -11,6 +11,7 @@ import { bpk, debrief, did, type Adjust, type RunRow } from "./engine/debrief";
 import { fmtTime, hrZones, paceZones, parseTime, type Paces } from "./engine/zones";
 import type { Analysis } from "./analysis";
 import { racePlan, type Course } from "./engine/race";
+import { place } from "./engine/place";
 import { trainingStatus } from "./engine/status";
 import type { RCalculations, RPrognosis } from "./runalyze";
 import { timeZone } from "./secrets";
@@ -34,16 +35,16 @@ export async function settings() {
 }
 
 type DbRun = Omit<RunRow, "analysis" | "treadmill"> & { analysis: string | null; title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null;
-  indoor: number | null; treadmill_set: number | null; temp_set: number | null; sun_set: number | null; wind_set: number | null };
+  indoor: number | null; treadmill_set: number | null; temp_set: number | null; sun_set: number | null; wind_set: number | null; place: string | null };
 // a treadmill run: set by hand on the run page, else recorded without GPS. The conditions set by hand (temperature,
 // sun, wind) win over Runalyze's start temperature, the weather lookup's wind and the clock's guess of the sun.
-const toRun = ({ indoor, treadmill_set, temp_set, sun_set, wind_set, ...r }: DbRun): RunRow & { title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null } =>
+const toRun = ({ indoor, treadmill_set, temp_set, sun_set, wind_set, ...r }: DbRun): RunRow & { title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null; place: string | null } =>
   ({ ...r, temp: temp_set ?? r.temp, wind: wind_set ?? r.wind, windSet: wind_set != null, sun: sun_set == null ? null : sun_set === 1,
      treadmill: (treadmill_set ?? indoor) === 1, analysis: r.analysis ? (JSON.parse(r.analysis) as Analysis) : null });
 
 export async function runs(from?: string) {
   const rows = await all<DbRun>(
-    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, analysis FROM runs
+    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, place, analysis FROM runs
      WHERE ignored=0 ${from ? "AND date>=?" : ""} ORDER BY date DESC, datetime DESC`, from ? [from] : []);
   return rows.map(toRun);
 }
@@ -275,7 +276,8 @@ export async function runsByWeek(showAllEarlier = false) {
     const asked = askedFor.get(r.id) ?? null;
     const recent = all.filter(x => x.date < r.date && x.date >= addDays(r.date, -42) && x.km >= 4);
     const d = debrief(r, asked, ceiling, recent, adjustFor(profile, r.date));
-    return { id: r.id, date: r.date, title: r.title, km: r.km, did: did(r), bpk: bpk(r), strides: r.analysis?.strides?.n ?? 0,
+    const pl = place(r.title, r.place);
+    return { id: r.id, date: r.date, title: r.title, where: pl.city ?? pl.area, km: r.km, did: did(r), bpk: bpk(r), strides: r.analysis?.strides?.n ?? 0,
       asked: asked ? { kind: asked.kind, km: asked.km } : null, verdict: d.headline, ok: d.ok || d.neutral, bpkMedian: d.bpkMedian };
   };
   const weeks = pv.weeks.filter(w => w.start <= t).reverse().map(w => ({
@@ -288,7 +290,7 @@ export async function runsByWeek(showAllEarlier = false) {
 
 export async function runView(id: number) {
   const { plan: s, profile } = await settings();
-  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, analysis, ignored FROM runs WHERE id=?`, [id]);
+  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, place, analysis, ignored FROM runs WHERE id=?`, [id]);
   if (!r) return null;
   const run = toRun(r);
   const weeks = await plannedWeeks(s, await runs(addDays(s.blockStart, -35)), today(), await loadInput(today()));
@@ -297,7 +299,7 @@ export async function runView(id: number) {
   const recent = (await runs(addDays(run.date, -42))).filter(x => x.date < run.date && x.km >= 4);
   const ceiling = hrZones(profile.lthr).easyCeiling;
   return { run, asked, debrief: debrief(run, asked, ceiling, recent, adjustFor(profile, run.date)), easyCeiling: ceiling, ignored: !!r.ignored,
-    recordedTemp: r.temp, recordedWind: r.wind, conditions: { temp: r.temp_set, sun: r.sun_set, wind: r.wind_set },
+    where: place(run.title, run.place).area, recordedTemp: r.temp, recordedWind: r.wind, conditions: { temp: r.temp_set, sun: r.sun_set, wind: r.wind_set },
     treadmill: run.treadmill ?? false, treadmillAuto: r.treadmill_set == null && r.indoor === 1, ...traces(run.analysis) };
 }
 

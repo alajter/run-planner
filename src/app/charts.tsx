@@ -1,6 +1,7 @@
 // Small server-rendered SVG charts: a trace over a run's distance, the readiness gauge, and the
 // plan's weekly bars. Colours come from the theme tokens, so they follow light and dark.
 import { dateShort } from "./ui";
+import { fitTiles, tileUrl } from "@/lib/engine/maptiles";
 
 const pct = (xs: number[], p: number) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -42,27 +43,29 @@ export function Trace({ pts, cut, fmt, invert = false, label, colour = "var(--te
   );
 }
 
-/** The run's route from its GPS points, drawn on its own (no map tiles, nothing fetched). North is up; the start is the dot, the finish the ring. */
+/** The run's route over an OpenStreetMap map. The tiles are fetched by the browser from tile.openstreetmap.org (which
+ *  sees the area, not the route); without them the line still draws on a plain ground. The start is the dot, the finish the ring. */
 export function Route({ pts }: { pts: [number, number][] }) {
   if (pts.length < 3) return null;
-  const lat0 = pts.reduce((a, p) => a + p[0], 0) / pts.length;
-  const kx = Math.cos((lat0 * Math.PI) / 180);
-  const xy = pts.map(p => [p[1] * kx, -p[0]] as const);
-  const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys);
-  const w = Math.max(...xs) - x0 || 1e-5, h = Math.max(...ys) - y0 || 1e-5;
-  const W = 320, P = 14, scale = (W - 2 * P) / Math.max(w, h * 0.75);   // at most 4:3 tall, so a long thin route doesn't push the page down
-  const H = Math.min(Math.round(h * scale + 2 * P), Math.round(W * 0.75 + 2 * P));
-  const X = (x: number) => P + (x - x0) * scale + (W - 2 * P - w * scale) / 2;
-  const Y = (y: number) => P + (y - y0) * scale + (H - 2 * P - h * scale) / 2;
-  const d = xy.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  const W = 360, H = 270;
+  const f = fitTiles(pts, W, H, 28);
+  const xy = pts.map(p => f.at(p[0], p[1]));
+  const d = xy.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
   const a = xy[0], z = xy[xy.length - 1];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="The route of the run, north up">
-      <path d={d} fill="none" stroke="var(--text)" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={X(a[0])} cy={Y(a[1])} r={5} fill="var(--ok)" />
-      <circle cx={X(z[0])} cy={Y(z[1])} r={5} fill="var(--bg)" stroke="var(--text)" strokeWidth={2} />
-    </svg>);
+    <figure className="flush stack tight">
+      <svg viewBox={`0 0 ${W} ${H}`} className="chart route-map" role="img" aria-label="The route of the run on a map, north up">
+        <rect width={W} height={H} fill="var(--surface-2)" />
+        <g className="map-tiles">
+          {f.tiles.map(t => <image key={`${t.x}/${t.y}`} href={tileUrl(f.z, t)} x={t.px} y={t.py} width={256} height={256} />)}
+        </g>
+        <path d={d} fill="none" stroke="#fff" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />
+        <path d={d} fill="none" stroke="var(--accent)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx={a[0]} cy={a[1]} r={6} fill="var(--ok)" stroke="#fff" strokeWidth={2} />
+        <circle cx={z[0]} cy={z[1]} r={6} fill="#fff" stroke="var(--text)" strokeWidth={2.5} />
+      </svg>
+      <span className="small muted"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></span>
+    </figure>);
 }
 
 /** The readiness speedometer: 0–100 on a half dial, rest / easier / go bands. */
