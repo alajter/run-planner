@@ -4,13 +4,23 @@ import { createClient, type Client, type InValue } from "@libsql/client";
 let client: Client | null = null;
 let migrated: Promise<void> | null = null;
 
+/** The database to use. RUN_PLANNER_DB_URL and RUN_PLANNER_DB_TOKEN come first: Vercel's Turso integration
+ *  can point TURSO_DATABASE_URL at a fresh branch for every deployment, and variables it didn't create are
+ *  left alone. Then the Turso names, then a local file. */
+export function dbTarget(): { url: string; authToken?: string } {
+  const own = env("RUN_PLANNER_DB_URL");
+  if (own) return { url: own, authToken: env("RUN_PLANNER_DB_TOKEN") };
+  return { url: env("TURSO_DATABASE_URL") || "file:local.db", authToken: env("TURSO_AUTH_TOKEN") };
+}
+
+/** A variable as pasted: values copied from a .env file often keep their quotes, and those break the URL. */
+function env(name: string): string | undefined {
+  const v = process.env[name]?.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+  return v || undefined;
+}
+
 export function db(): Client {
-  if (!client) {
-    client = createClient({
-      url: process.env.TURSO_DATABASE_URL || "file:local.db",
-      authToken: process.env.TURSO_AUTH_TOKEN,
-    });
-  }
+  if (!client) client = createClient(dbTarget());
   return client;
 }
 
@@ -43,19 +53,24 @@ const SCHEMA = [
 const COLUMNS: [string, string, string][] = [
   ["runs", "indoor", "INTEGER"],          // 1: recorded without GPS (a treadmill), from the sync
   ["runs", "treadmill_set", "INTEGER"],   // 1 or 0: set by hand on the run page, over the sync's guess
+  ["runs", "wind", "REAL"],               // km/h at the start, from Runalyze's weather lookup
   ["runs", "temp_set", "REAL"],           // °C set by hand on the run page, over Runalyze's (the sync rewrites temp, not this)
   ["runs", "sun_set", "INTEGER"],         // 1 direct sun, 0 shade or cloud, null: guessed from the clock
-  ["runs", "wind_set", "INTEGER"],        // 1: a strong wind
+  ["runs", "wind_set", "REAL"],           // km/h set by hand on the run page, over the weather lookup's (the sync rewrites wind, not this)
 ];
+
+/** Create the tables and add any later columns: safe to run on any database, any number of times. */
+export async function applySchema(c: Client) {
+  await c.batch(SCHEMA, "write");
+  for (const [t, col, type] of COLUMNS) {
+    const has = (await c.execute(`PRAGMA table_info(${t})`)).rows.some(r => r.name === col);
+    if (!has) await c.execute(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
+  }
+}
 
 export async function ready(): Promise<Client> {
   const c = db();
-  if (!migrated) migrated = c.batch(SCHEMA, "write").then(async () => {
-    for (const [t, col, type] of COLUMNS) {
-      const has = (await c.execute(`PRAGMA table_info(${t})`)).rows.some(r => r.name === col);
-      if (!has) await c.execute(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
-    }
-  });
+  if (!migrated) migrated = applySchema(c);
   await migrated;
   return c;
 }

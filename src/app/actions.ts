@@ -3,12 +3,14 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { run, setSetting } from "@/lib/db";
+import { one, run, setSetting } from "@/lib/db";
 import { addDays } from "@/lib/dates";
 import { sync } from "@/lib/sync";
 import { COOKIE, sign } from "@/lib/session";
 import { checkPassphrase, runalyzeToken, setPassphrase, setRunalyzeToken } from "@/lib/secrets";
-import { Runalyze } from "@/lib/runalyze";
+import { Runalyze, type RDetail } from "@/lib/runalyze";
+import { coursePoints, type Course } from "@/lib/engine/race";
+import { parseGpx } from "@/lib/engine/gpx";
 import { settings } from "@/lib/views";
 import { parseTime } from "@/lib/engine/zones";
 
@@ -37,16 +39,19 @@ export async function setTreadmill(id: number, treadmill: boolean) {
   revalidatePath("/", "layout");
 }
 
-/** The day's conditions for a run, set by hand: temperature, sun, wind. Blank temperature or sun goes back to Runalyze's and the clock's guess. */
+/** The day's conditions for a run, set by hand: temperature, sun, wind. Blank temperature or wind goes back to Runalyze's, blank sun to the clock's guess. */
 export async function setConditions(_: unknown, form: FormData): Promise<{ error?: string; ok?: boolean }> {
   const id = Number(form.get("id"));
   if (!Number.isInteger(id)) return { error: "Unknown run." };
   const t = String(form.get("temp") ?? "").trim();
   const temp = t === "" ? null : Number(t);
   if (temp != null && (!Number.isFinite(temp) || temp < -30 || temp > 55)) return { error: "Temperature must be between -30 and 55 °C." };
+  const w = String(form.get("wind") ?? "").trim();
+  const wind = w === "" ? null : Number(w);
+  if (wind != null && (!Number.isFinite(wind) || wind < 0 || wind > 150)) return { error: "Wind must be between 0 and 150 km/h." };
   const sunRaw = String(form.get("sun") ?? "");
   const sun = sunRaw === "1" ? 1 : sunRaw === "0" ? 0 : null;
-  await run("UPDATE runs SET temp_set=?, sun_set=?, wind_set=? WHERE id=?", [temp, sun, form.get("wind") ? 1 : 0, id]);
+  await run("UPDATE runs SET temp_set=?, sun_set=?, wind_set=? WHERE id=?", [temp, sun, wind, id]);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -78,7 +83,8 @@ export async function saveSettings(_: unknown, form: FormData): Promise<{ error?
     await setSetting("plan", { ...plan,
       race: { label: String(form.get("label") ?? plan.race.label).slice(0, 60), date, km: num("km", 3, 50), target },
       blockStart, weekStartDow, longRunDow,
-      longMaxKm: num("longMaxKm", 8, 35), volumeHoldKm: num("volumeHoldKm", 10, 120) });
+      longMaxKm: num("longMaxKm", 8, 35), volumeHoldKm: num("volumeHoldKm", 10, 120),
+      rules: form.get("rules") === "conservative" ? "conservative" : "generic" });
     await setSetting("profile", { ...profile, lthr: num("lthr", 100, 220) });
   } catch (e) {
     return { error: (e as Error).message };
@@ -144,4 +150,56 @@ export async function saveTimeZone(form: FormData) {
   try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch { return; }
   await setSetting("tz", tz);
   revalidatePath("/", "layout");
+}
+
+/** Take the race course from a run: its elevation, from Runalyze, one height every 100 m. */
+export async function setCourse(_: unknown, form: FormData): Promise<{ error?: string; ok?: string }> {
+  const id = Number(form.get("run"));
+  if (!id) {
+    await run("DELETE FROM settings WHERE key='course'");
+    revalidatePath("/race");
+    return { ok: "Course removed: the plan assumes a flat course." };
+  }
+  if (process.env.DEMO === "1") return { error: "The demo has no Runalyze account to read a course from." };
+  const r = await one<{ id: number; date: string; title: string | null }>("SELECT id, date, title FROM runs WHERE id=?", [id]);
+  if (!r) return { error: "That run isn't in the database." };
+  try {
+    const det = await new Runalyze((await runalyzeToken()).token).call<{ activity?: RDetail } & RDetail>("get_activity_details", {
+      activity_id: id, include_streams: true, stream_fields: ["distance", "elevation_original"], max_stream_points: 20000 });
+    const a = det.activity ?? det;
+    const st = a.streams;
+    const points = st?.distance && st.elevation_original ? coursePoints(st.distance, st.elevation_original) : [];
+    if (points.length < 10) return { error: "Runalyze has no elevation for that run." };
+    const course: Course = { runId: id, title: r.title ?? "Run", date: r.date, points, source: "run" };
+    await setSetting("course", course);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  revalidatePath("/race");
+  return { ok: "Course saved." };
+}
+
+/** A course from a GPX file (the official route, say): only its profile is kept, the positions are dropped. */
+export async function uploadCourse(_: unknown, form: FormData): Promise<{ error?: string; ok?: string }> {
+  const f = form.get("gpx");
+  if (!(f instanceof File) || f.size === 0) return { error: "Pick a GPX file first." };
+  if (f.size > 900_000) return { error: "That file is over 900 KB: a course GPX is usually far smaller. Simplify it (fewer points) and try again." };
+  const g = parseGpx(await f.text());
+  if (g.dist.length < 10) return { error: "No track or route points in that file." };
+  if (g.withEle < g.dist.length * 0.8) return { error: "That file has no heights for most of its points, so it can't give a profile." };
+  const km = g.dist[g.dist.length - 1] / 1000;
+  if (km < 1 || km > 60) return { error: `That track is ${km.toFixed(1)} km: not a race course.` };
+  const points = coursePoints(g.dist, g.ele);
+  const course: Course = { runId: null, title: (g.name ?? f.name.replace(/\.gpx$/i, "")).slice(0, 80), date: null, points, source: "gpx", km: Math.round(km * 100) / 100 };
+  await setSetting("course", course);
+  revalidatePath("/race");
+  return { ok: `Course saved from the file: ${km.toFixed(2)} km, stretched to the race distance.` };
+}
+
+export async function saveRaceDay(_: unknown, form: FormData): Promise<{ error?: string; ok?: string }> {
+  const gelEvery = Number(form.get("gelEvery"));
+  if (!Number.isFinite(gelEvery) || gelEvery < 10 || gelEvery > 90) return { error: "A gel every 10 to 90 minutes" };
+  await setSetting("raceday", { gelEvery: Math.round(gelEvery) });
+  revalidatePath("/race");
+  return { ok: "Saved." };
 }

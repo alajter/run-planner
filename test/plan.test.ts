@@ -149,3 +149,26 @@ describe("a lower-volume runner", () => {
     for (const w of past) expect(w.binding).not.toMatch(/^load ratio/);
   });
 });
+
+describe("conservative rules", () => {
+  const cons = buildPlan({ ...settings, rules: "conservative" }, history, TODAY);
+  const consFuture = cons.filter(w => w.start > TODAY);
+  it("a three-week taper on a block of 16 weeks or more", () => {
+    expect(cons.length).toBeGreaterThanOrEqual(16);
+    expect(cons.filter(w => w.phase === "Taper").length).toBe(3);
+  });
+  it("the same weeks, the same long-run ladder and limits", () => {
+    expect(cons.length).toBe(plan.length);
+    for (const w of consFuture) {
+      if (w.phase === "Taper") continue;
+      const lr = w.limits.find(l => l.key === "load_ratio")!;
+      expect(lr.ceiling).toBe(1.25);
+      expect(w.longKm).toBeLessThanOrEqual(settings.longMaxKm);
+      for (const s of w.sessions) if (s.kind !== "race") expect(s.km).toBeGreaterThanOrEqual(settings.minRunKm);
+    }
+  });
+  it("generic stays the default", () => {
+    expect(DEFAULT_SETTINGS.rules).toBe("generic");
+    expect(JSON.stringify(buildPlan({ ...settings, rules: undefined }, history, TODAY))).toBe(JSON.stringify(plan));
+  });
+});

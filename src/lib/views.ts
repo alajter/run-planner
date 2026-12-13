@@ -10,6 +10,8 @@ import type { LoadInput } from "./engine/plan";
 import { bpk, debrief, did, type Adjust, type RunRow } from "./engine/debrief";
 import { fmtTime, hrZones, paceZones, parseTime, type Paces } from "./engine/zones";
 import type { Analysis } from "./analysis";
+import { racePlan, type Course } from "./engine/race";
+import { trainingStatus } from "./engine/status";
 import type { RCalculations, RPrognosis } from "./runalyze";
 import { timeZone } from "./secrets";
 
@@ -24,22 +26,24 @@ export const adjustFor = (p: Profile, date: string): Adjust | null =>
 
 export async function settings() {
   await timeZone();
-  const plan = await getSetting<PlanSettings>("plan", DEFAULT_SETTINGS);
+  const stored = await getSetting<PlanSettings | null>("plan", null);
+  const plan = stored ?? DEFAULT_SETTINGS;
   const profile = await getSetting<Profile>("profile", DEFAULT_PROFILE);
-  return { plan: { ...DEFAULT_SETTINGS, ...plan, race: { ...DEFAULT_SETTINGS.race, ...plan.race } }, profile };
+  // raceSaved: false while the plan is still the built-in example race
+  return { plan: { ...DEFAULT_SETTINGS, ...plan, race: { ...DEFAULT_SETTINGS.race, ...plan.race } }, profile, raceSaved: !!stored };
 }
 
 type DbRun = Omit<RunRow, "analysis" | "treadmill"> & { analysis: string | null; title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null;
   indoor: number | null; treadmill_set: number | null; temp_set: number | null; sun_set: number | null; wind_set: number | null };
-// a treadmill run: set by hand on the run page, else recorded without GPS
-// the conditions: temperature, sun and wind set by hand on the run page win over Runalyze's temperature and the clock's guess
+// a treadmill run: set by hand on the run page, else recorded without GPS. The conditions set by hand (temperature,
+// sun, wind) win over Runalyze's start temperature, the weather lookup's wind and the clock's guess of the sun.
 const toRun = ({ indoor, treadmill_set, temp_set, sun_set, wind_set, ...r }: DbRun): RunRow & { title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null } =>
-  ({ ...r, temp: temp_set ?? r.temp, sun: sun_set == null ? null : sun_set === 1, wind: wind_set === 1,
+  ({ ...r, temp: temp_set ?? r.temp, wind: wind_set ?? r.wind, windSet: wind_set != null, sun: sun_set == null ? null : sun_set === 1,
      treadmill: (treadmill_set ?? indoor) === 1, analysis: r.analysis ? (JSON.parse(r.analysis) as Analysis) : null });
 
 export async function runs(from?: string) {
   const rows = await all<DbRun>(
-    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, analysis FROM runs
+    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, analysis FROM runs
      WHERE ignored=0 ${from ? "AND date>=?" : ""} ORDER BY date DESC, datetime DESC`, from ? [from] : []);
   return rows.map(toRun);
 }
@@ -209,6 +213,19 @@ export async function todayView() {
   const vo2 = { effective: snap?.calc.effectiveVO2max ?? null, last10: vNow, change: vNow != null && vThen != null ? vNow - vThen : null };
   const target = parseTime(s.race.target);
   const predicted = racePrediction(snap?.prognosis ?? null, s.race.km);
+  // the block at a glance: each run asked so far done or missed, the status word, and the weeks as a course
+  const due = pv.weeks.flatMap(w => w.days).filter(d => d.date < t || (d.date === t && d.status === "done"));
+  const missed = due.filter(d => d.date >= addDays(t, -14) && d.status === "missed");
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const pctAsked = pv.progress.askedKm > 0 ? Math.round((100 * (pv.progress.ranKm - pv.progress.stridesKm)) / pv.progress.askedKm) : null;
+  const status = trainingStatus({ week: pv.progress.week, sessions: due.length, done: pv.progress.done, pctAsked,
+    missedRecent: missed.length, missedLongRecent: missed.some(d => d.kind === "long"),
+    marginS: predicted && target ? target - predicted : null, acwr: pv.acwr, down: week?.down ?? false });
+  const block = {
+    status, pctAsked, seq: due.map(d => d.status === "done"),
+    weeks: pv.weeks.map(w => ({ n: w.n, phase: w.phase, km: w.km, ran: w.start <= t ? r1(w.ranKm - w.stridesKm) : null })),
+    nextPhase: (() => { const w = pv.weeks.find(x => x.start > t && x.phase !== week?.phase); return w ? { phase: w.phase, n: w.n } : null; })(),
+  };
   // after today's run: its debrief, the rest days the load (today's run included) asks for, and the next run
   let after = null;
   if (latest && latest.date === t) {
@@ -222,7 +239,7 @@ export async function todayView() {
               nextIn: next ? daysBetween(t, next.date) : null };
   }
   return {
-    after,
+    after, block,
     today: t, settings: s, easyCeiling: hrZones(profile.lthr).easyCeiling, paces: pv.paces,
     session, next, week, focusWeek, acwr: pv.acwr, readiness: rd, progress: pv.progress, vo2,
     metrics: await progressMetrics(t, hrZones(profile.lthr).easyCeiling),
@@ -245,9 +262,33 @@ export async function runsView(month?: string) {
   return { month: m, runs: rows.map(r => ({ id: r.id, date: r.date, title: r.title, km: r.km, did: did(r), bpk: bpk(r), strides: r.analysis?.strides?.n ?? 0 })) };
 }
 
+/** Runs as the plan saw them: grouped by plan week (newest first), each with what was asked and the debrief's verdict;
+ *  runs before the block by month underneath. */
+export async function runsByWeek(showAllEarlier = false) {
+  const { profile } = await settings();
+  const pv = await planView();
+  const t = pv.today;
+  const all = await runs();
+  const ceiling = hrZones(profile.lthr).easyCeiling;
+  const askedFor = new Map(pv.weeks.flatMap(w => w.days).filter(d => d.ran).map(d => [d.ran!.id, d]));
+  const row = (r: (typeof all)[number]) => {
+    const asked = askedFor.get(r.id) ?? null;
+    const recent = all.filter(x => x.date < r.date && x.date >= addDays(r.date, -42) && x.km >= 4);
+    const d = debrief(r, asked, ceiling, recent, adjustFor(profile, r.date));
+    return { id: r.id, date: r.date, title: r.title, km: r.km, did: did(r), bpk: bpk(r), strides: r.analysis?.strides?.n ?? 0,
+      asked: asked ? { kind: asked.kind, km: asked.km } : null, verdict: d.headline, ok: d.ok || d.neutral, bpkMedian: d.bpkMedian };
+  };
+  const weeks = pv.weeks.filter(w => w.start <= t).reverse().map(w => ({
+    n: w.n, start: w.start, phase: w.phase, phaseWeek: w.phaseWeek, down: w.down, km: w.km, ranKm: Math.round((w.ranKm - w.stridesKm) * 10) / 10,
+    runs: all.filter(r => r.date >= w.start && r.date <= addDays(w.start, 6)).map(row),
+  }));
+  const before = all.filter(r => r.date < pv.settings.blockStart);
+  return { weeks, earlier: (showAllEarlier ? before : before.slice(0, 15)).map(row), earlierMore: !showAllEarlier && before.length > 15 };
+}
+
 export async function runView(id: number) {
   const { plan: s, profile } = await settings();
-  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, analysis, ignored FROM runs WHERE id=?`, [id]);
+  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, analysis, ignored FROM runs WHERE id=?`, [id]);
   if (!r) return null;
   const run = toRun(r);
   const weeks = await plannedWeeks(s, await runs(addDays(s.blockStart, -35)), today(), await loadInput(today()));
@@ -256,7 +297,7 @@ export async function runView(id: number) {
   const recent = (await runs(addDays(run.date, -42))).filter(x => x.date < run.date && x.km >= 4);
   const ceiling = hrZones(profile.lthr).easyCeiling;
   return { run, asked, debrief: debrief(run, asked, ceiling, recent, adjustFor(profile, run.date)), easyCeiling: ceiling, ignored: !!r.ignored,
-    recordedTemp: r.temp, conditions: { temp: r.temp_set, sun: r.sun_set, wind: r.wind_set === 1 },
+    recordedTemp: r.temp, recordedWind: r.wind, conditions: { temp: r.temp_set, sun: r.sun_set, wind: r.wind_set },
     treadmill: run.treadmill ?? false, treadmillAuto: r.treadmill_set == null && r.indoor === 1, ...traces(run.analysis) };
 }
 
@@ -310,4 +351,29 @@ export async function progressView() {
     .map(x => ({ date: x.date, calc: JSON.parse(x.calc) as RCalculations, pred: racePrediction(x.prognosis ? JSON.parse(x.prognosis) : null, s.race.km) }));
   const { profile } = await settings();
   return { points, smooth, weeks, snaps, race: s.race, target: parseTime(s.race.target), metrics: await progressMetrics(t, hrZones(profile.lthr).easyCeiling) };
+}
+
+/** Race day: the gel rhythm and the course, kept in settings. */
+export interface RaceDay { gelEvery: number }
+export const DEFAULT_RACE_DAY: RaceDay = { gelEvery: 30 };
+
+export async function raceView(by: "goal" | "predicted") {
+  const t = today();
+  const { plan: s, profile } = await settings();
+  const rd = { ...DEFAULT_RACE_DAY, ...(await getSetting<Partial<RaceDay>>("raceday", {})) };
+  const course = await getSetting<Course | null>("course", null);
+  const snap = await snapshot();
+  const goal = parseTime(s.race.target);
+  const predicted = racePrediction(snap?.prognosis ?? null, s.race.km);
+  const target = by === "predicted" && predicted ? predicted : goal ?? predicted ?? 7200;
+  // runs long enough to have been this race, outdoors: one can lend its hills to the plan
+  const candidates = await all<{ id: number; date: string; title: string | null; km: number }>(
+    `SELECT id, date, title, km FROM runs WHERE ignored=0 AND km >= ? AND COALESCE(treadmill_set, indoor, 0) = 0 ORDER BY date DESC LIMIT 12`,
+    [Math.round(s.race.km * 0.8 * 10) / 10]);
+  return {
+    today: t, race: s.race, days: daysBetween(t, s.race.date), lthr: profile.lthr, raceDay: rd, by: target === goal ? "goal" as const : "predicted" as const,
+    goal, predicted, course: course ? { runId: course.runId, title: course.title, date: course.date, points: course.points, source: course.source } : null,
+    plan: racePlan({ raceKm: s.race.km, target, lthr: profile.lthr, points: course?.points ?? [], gelEvery: rd.gelEvery }),
+    candidates,
+  };
 }
