@@ -1,5 +1,5 @@
 "use server";
-// Everything the app writes: login, settings, a manual sync, ignoring a run, marking a treadmill run.
+// Everything the app writes: login, settings, a manual sync, ignoring a run, marking a treadmill run, a run's conditions.
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -37,6 +37,20 @@ export async function setTreadmill(id: number, treadmill: boolean) {
   revalidatePath("/", "layout");
 }
 
+/** The day's conditions for a run, set by hand: temperature, sun, wind. Blank temperature or sun goes back to Runalyze's and the clock's guess. */
+export async function setConditions(_: unknown, form: FormData): Promise<{ error?: string; ok?: boolean }> {
+  const id = Number(form.get("id"));
+  if (!Number.isInteger(id)) return { error: "Unknown run." };
+  const t = String(form.get("temp") ?? "").trim();
+  const temp = t === "" ? null : Number(t);
+  if (temp != null && (!Number.isFinite(temp) || temp < -30 || temp > 55)) return { error: "Temperature must be between -30 and 55 °C." };
+  const sunRaw = String(form.get("sun") ?? "");
+  const sun = sunRaw === "1" ? 1 : sunRaw === "0" ? 0 : null;
+  await run("UPDATE runs SET temp_set=?, sun_set=?, wind_set=? WHERE id=?", [temp, sun, form.get("wind") ? 1 : 0, id]);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function setIgnored(id: number, ignored: boolean) {
   await run("UPDATE runs SET ignored=? WHERE id=?", [ignored ? 1 : 0, id]);
   revalidatePath("/", "layout");
@@ -69,6 +83,20 @@ export async function saveSettings(_: unknown, form: FormData): Promise<{ error?
   } catch (e) {
     return { error: (e as Error).message };
   }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** A temporary raise of the easy ceiling for runs between two dates, while adapting to the heat. 0 bpm switches it off. */
+export async function saveHeatAdjust(_: unknown, form: FormData): Promise<{ error?: string; ok?: boolean }> {
+  const { profile } = await settings();
+  const bpm = Number(form.get("bpm"));
+  if (!Number.isFinite(bpm) || bpm < 0 || bpm > 15) return { error: "Raise by 0 to 15 bpm (0 switches it off)." };
+  const from = String(form.get("from") ?? ""), until = String(form.get("until") ?? "");
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (bpm > 0 && (!iso.test(from) || !iso.test(until))) return { error: "Give both dates." };
+  if (bpm > 0 && until < from) return { error: "It has to end on or after the day it starts." };
+  await setSetting("profile", { ...profile, heatAdjust: bpm > 0 ? { bpm: Math.round(bpm), from, until } : null });
   revalidatePath("/", "layout");
   return { ok: true };
 }

@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { runView } from "@/lib/views";
 import { fmtPace, fmtTime } from "@/lib/engine/zones";
 import { dateShort, KIND } from "../../ui";
-import { IgnoreButton, TreadmillButton } from "../../client";
-import { Trace } from "../../charts";
+import { ConditionsForm, IgnoreButton, TreadmillButton } from "../../client";
+import { Route, Trace } from "../../charts";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +37,11 @@ export default async function Run({ params }: { params: Promise<{ id: string }> 
         </dl>
       </section>
 
+      {r.analysis?.route && !v.treadmill && <section className="card stack">
+        <div className="between"><h2>Route</h2><span className="small muted">● start · ○ finish</span></div>
+        <Route pts={r.analysis.route} />
+      </section>}
+
       {v.trace.length >= 3 && <section className="card stack">
         <div className="between"><h2>Over the run</h2>{v.cut != null && <span className="small muted">shaded: strides and walk-backs</span>}</div>
         <Trace label="Pace /km" pts={v.trace.map(p => ({ x: p.x, y: p.pace }))} cut={v.cut} fmt={fmtPace} invert />
@@ -60,6 +65,12 @@ export default async function Run({ params }: { params: Promise<{ id: string }> 
         {d.notes.length > 0 && d.notes.map(x => <span key={x.text} className="muted">{x.text}</span>)}
         {d.keep.length > 0 && <><h2 className={d.notes.length ? "mt-2" : undefined}>Keep</h2>{d.keep.map(x => <span key={x.text}>· {x.text}</span>)}</>}
         {d.change.length > 0 && <><h2 className="mt-2">Change</h2>{d.change.map(x => <span key={x.text}>· {x.text}</span>)}</>}
+      </section>}
+
+      {!v.treadmill && <section className="card stack">
+        <h2>Conditions</h2>
+        <ConditionsForm key={`${r.id}:${v.conditions.temp}:${v.conditions.sun}:${v.conditions.wind}`} id={r.id} temp={v.conditions.temp} recorded={v.recordedTemp}
+          sun={v.conditions.sun} wind={v.conditions.wind} />
       </section>}
 
       <div className="row"><TreadmillButton id={r.id} treadmill={v.treadmill} /><IgnoreButton id={r.id} ignored={v.ignored} /></div>

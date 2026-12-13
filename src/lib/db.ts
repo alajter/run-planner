@@ -43,6 +43,9 @@ const SCHEMA = [
 const COLUMNS: [string, string, string][] = [
   ["runs", "indoor", "INTEGER"],          // 1: recorded without GPS (a treadmill), from the sync
   ["runs", "treadmill_set", "INTEGER"],   // 1 or 0: set by hand on the run page, over the sync's guess
+  ["runs", "temp_set", "REAL"],           // °C set by hand on the run page, over Runalyze's (the sync rewrites temp, not this)
+  ["runs", "sun_set", "INTEGER"],         // 1 direct sun, 0 shade or cloud, null: guessed from the clock
+  ["runs", "wind_set", "INTEGER"],        // 1: a strong wind
 ];
 
 export async function ready(): Promise<Client> {

@@ -2,7 +2,8 @@
 // and the easy part's figures. The strides and their walk-backs are a different effort: inside the
 // run's totals they stretch the distance, drag the cadence down and make the second half look slow.
 
-export interface Streams { distance?: number[]; time?: number[]; heart_rate?: (number | null)[]; cadence?: (number | null)[] }
+export interface Streams { distance?: number[]; time?: number[]; heart_rate?: (number | null)[]; cadence?: (number | null)[];
+  latitude?: (number | null)[]; longitude?: (number | null)[] }
 
 export interface Part { km: number; sec: number; pace: number; hr: number | null; cadence: number | null }
 export interface Analysis {
@@ -11,9 +12,11 @@ export interface Analysis {
   strides: { n: number; km: number; sec: number; pace: number | null } | null;
   /** Every 100 m: [km at the end of it, seconds it took, mean HR (0 = none), cadence spm (0 = none)]. */
   series?: [number, number, number, number][];
+  /** Where each of those steps ended: [latitude, longitude], 5 decimals (about a metre). Absent without GPS. */
+  route?: [number, number][];
 }
 
-export const ANALYSIS_VERSION = 2;
+export const ANALYSIS_VERSION = 3;   // 3: the route
 const SMOOTH_S = 5;            // speed smoothed over 5 s
 const BURST = 1.35;            // a stride runs ≥35 % faster than the easy running around it
 const BURST_MIN_S = 8, BURST_MAX_S = 45;
@@ -49,9 +52,17 @@ const round = (x: number, n = 0) => Math.round(x * 10 ** n) / 10 ** n;
 
 /** The run in 100 m steps, for the run page's charts and splits. */
 export function series(s: Streams): [number, number, number, number][] {
+  return steps(s).series;
+}
+
+/** The same 100 m steps, with the position each one ended at (undefined when the run has no usable GPS). */
+export function steps(s: Streams): { series: [number, number, number, number][]; route?: [number, number][] } {
   const t = s.time ?? [], d = s.distance ?? [], hr = s.heart_rate ?? [], cad = s.cadence ?? [];
   const n = Math.min(t.length, d.length);
-  if (n < 2) return [];
+  if (n < 2) return { series: [] };
+  const lat = s.latitude ?? [], lon = s.longitude ?? [];
+  const out0: [number, number][] = [];
+  let last: [number, number] | null = null;
   const scale = d[n - 1] > 100 ? 1 : 1000;
   const out: [number, number, number, number][] = [];
   let i0 = 0, next = 100;
@@ -61,15 +72,26 @@ export function series(s: Streams): [number, number, number, number][] {
     const hrs = hr.slice(i0, i + 1).filter((x): x is number => x != null && x > 0);
     const cads = cad.slice(i0, i + 1).filter((x): x is number => x != null && x > 0);
     const c = median(cads);
-    if (m - (d[i0] - d[0]) * scale >= 20)   // a last stub under 20 m is dropped
+    // GPS can start late or drop out: hold the last good position, and only a nonzero fix counts
+    const la = lat[i], lo = lon[i];
+    if (la != null && lo != null && (la !== 0 || lo !== 0)) last = [round(la, 5), round(lo, 5)];
+    if (m - (d[i0] - d[0]) * scale >= 20) {   // a last stub under 20 m is dropped
       out.push([round(m / 1000, 2), t[i] - t[i0], hrs.length ? Math.round(mean(hrs)!) : 0, c != null ? Math.round(spm(c)!) : 0]);
+      out0.push(last ?? [NaN, NaN]);
+    }
     i0 = i; next = Math.floor(m / 100) * 100 + 100;
   }
-  return out;
+  // a route needs most of its steps placed
+  const placed = out0.filter(p => Number.isFinite(p[0])).length;
+  const first = out0.find(p => Number.isFinite(p[0]));
+  const route = placed >= out.length * 0.8 && out.length >= 3 && first
+    ? out0.map(p => (Number.isFinite(p[0]) ? p : first)) : undefined;
+  return { series: out, route };
 }
 
 export function analyze(s: Streams): Analysis {
-  return { ...detect(s), series: series(s) };
+  const { series, route } = steps(s);
+  return { ...detect(s), series, ...(route ? { route } : {}) };
 }
 
 function detect(s: Streams): Analysis {

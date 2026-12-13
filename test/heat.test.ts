@@ -29,3 +29,42 @@ describe("debrief in the heat", () => {
   it("the same run in the evening is harder than asked", () =>
     expect(debrief(run({ datetime: "2026-11-15T18:00:00Z" }), asked, 145, []).headline).toBe("Harder than asked"));
 });
+
+describe("conditions set by hand", () => {
+  it("direct sun counts at 20 °C even in the evening", () => expect(heat(run({ sun: true, datetime: "2026-11-15T18:00:00Z" }))).toBe("sun"));
+  it("shade or cloud cancels the midday guess", () => expect(heat(run({ sun: false }))).toBeNull());
+  it("shade does not cancel 26 °C", () => expect(heat(run({ temp: 26, sun: false }))).toBe("hot"));
+  it("direct sun below 20 °C is still not heat", () => expect(heat(run({ temp: 15, sun: true }))).toBeNull());
+  it("direct sun at 26 °C says so", () => {
+    const d = debrief(run({ temp: 30, sun: true, hr: 149 }), asked, 145, []);
+    expect(d.headline).toBe("A touch hard: the heat");
+    expect(d.change[0].text).toContain("direct sun");
+  });
+  it("a strong wind alone allows a few beats", () => {
+    const evening = { temp: 15, datetime: "2026-11-15T18:00:00Z" };
+    expect(debrief(run({ ...evening, hr: 148, wind: true }), asked, 145, []).headline).toBe("A touch hard: the wind");
+    expect(debrief(run({ ...evening, hr: 149, wind: true }), asked, 145, []).headline).toBe("Harder than asked");
+  });
+  it("heat and wind add up", () => {
+    const d = debrief(run({ temp: 28, hr: 153, wind: true }), asked, 145, []);
+    expect(d.headline).toBe("A touch hard: the heat and wind");
+    expect(debrief(run({ temp: 28, hr: 154, wind: true }), asked, 145, []).headline).toBe("Harder than asked");
+  });
+});
+
+describe("heat adjustment", () => {
+  const adj = { bpm: 8, until: "2026-12-27" };
+  it("raises the ceiling the effort check reads", () => {
+    const d = debrief(run({ temp: 20, datetime: "2026-11-15T18:00:00Z", hr: 153 }), asked, 145, [], adj);
+    expect(d.checks.find(c => c.label === "Effort")).toMatchObject({ asked: "≤ 153 bpm", ok: true });
+    expect(d.headline).toBe("As asked");
+    expect(d.notes[0].text).toContain("from 145 to 153");
+  });
+  it("still flags a run well over the raised ceiling", () => {
+    const d = debrief(run({ temp: 20, datetime: "2026-11-15T18:00:00Z", hr: 156 }), asked, 145, [], adj);
+    expect(d.headline).toBe("Harder than asked");
+  });
+  it("adds its slack on top in the heat", () =>
+    expect(debrief(run({ temp: 30, hr: 158 }), asked, 145, [], adj).headline).toBe("A touch hard: the heat"));
+  it("no adjustment, no note", () => expect(debrief(run({}), asked, 145, []).notes).toEqual([]));
+});

@@ -1,7 +1,9 @@
 import { settings } from "@/lib/views";
+import { today } from "@/lib/dates";
+import { hrZones } from "@/lib/engine/zones";
 import { lastSync } from "@/lib/sync";
 import { passphraseSource, runalyzeToken, timeZone, type Source } from "@/lib/secrets";
-import { PassphraseForm, SettingsForm, TimeZoneForm, TokenForm } from "../client";
+import { HeatAdjustForm, PassphraseForm, SettingsForm, TimeZoneForm, TokenForm } from "../client";
 import { logout } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +25,13 @@ export default async function Settings() {
       <SettingsForm v={{ label: plan.race.label, date: plan.race.date, km: plan.race.km, target: plan.race.target,
         longMaxKm: plan.longMaxKm, volumeHoldKm: plan.volumeHoldKm, lthr: profile.lthr,
         blockStart: plan.blockStart, weekStartDow: plan.weekStartDow, longRunDow: plan.longRunDow ?? plan.weekStartDow }} />
+
+      <section className="card stack">
+        <h2>Heat adjustment</h2>
+        <span className="small muted">Adapting to a hotter place takes a week or two. Raise the easy ceiling for runs in these dates (now {hrZones(profile.lthr).easyCeiling} bpm), so
+          the debrief doesn&apos;t call heat-lifted heart rate a mistake. Yours to pick: there is no published figure.{profile.heatAdjust ? ` Now +${profile.heatAdjust.bpm} bpm, ${profile.heatAdjust.from} to ${profile.heatAdjust.until}.` : ""}</span>
+        <HeatAdjustForm v={profile.heatAdjust ?? null} today={today()} />
+      </section>
 
       <section className="card stack">
         <h2>Runalyze</h2>

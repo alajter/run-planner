@@ -1,7 +1,7 @@
 "use client";
 // The interactive bits: sync, ignore, login and settings forms.
 import { useActionState, useEffect, useState, useTransition, type ReactNode } from "react";
-import { changePassphrase, login, saveSettings, saveTimeZone, saveToken, setIgnored, setTreadmill, syncNow, testToken } from "./actions";
+import { changePassphrase, login, saveHeatAdjust, saveSettings, saveTimeZone, saveToken, setConditions, setIgnored, setTreadmill, syncNow, testToken } from "./actions";
 
 export function SyncButton() {
   const [pending, start] = useTransition();
@@ -18,6 +18,40 @@ export function TreadmillButton({ id, treadmill }: { id: number; treadmill: bool
   const [pending, start] = useTransition();
   return <button className="btn" disabled={pending} onClick={() => start(() => setTreadmill(id, !treadmill))}>
     {treadmill ? "Not a treadmill run" : "This was on a treadmill"}</button>;
+}
+
+/** The day's conditions for one run: what Runalyze recorded is only the start, so correct it by hand. */
+export function ConditionsForm({ id, temp, recorded, sun, wind }: { id: number; temp: number | null; recorded: number | null; sun: number | null; wind: boolean }) {
+  const [state, action, pending] = useActionState(setConditions, {});
+  return (
+    <form action={action} className="stack">
+      <input type="hidden" name="id" value={id} />
+      <div className="row nowrap">
+        <label className="grow">Temperature (°C)<input name="temp" type="number" step="1" inputMode="decimal" defaultValue={temp ?? ""} placeholder={recorded != null ? `recorded ${recorded}` : "not recorded"} /></label>
+        <label className="grow">Sun<select name="sun" defaultValue={sun == null ? "" : String(sun)}>
+          <option value="">Guess from the clock</option><option value="1">Direct sun</option><option value="0">Shade or cloud</option></select></label>
+      </div>
+      <label className="row nowrap"><input name="wind" type="checkbox" defaultChecked={wind} />Strong wind</label>
+      <span className="small muted">Warm enough, or sunny enough, and a few beats over the easy ceiling reads as the day, not a mistake. A strong wind does the same, a little. Blank temperature keeps what Runalyze recorded.</span>
+      {state?.error && <span className="bad small">{state.error}</span>}
+      {state?.ok && <span className="ok small">Saved. The debrief is redone.</span>}
+      <button className="btn primary self-start" disabled={pending}>Save conditions</button>
+    </form>);
+}
+
+export function HeatAdjustForm({ v, today }: { v: { bpm: number; from: string; until: string } | null; today: string }) {
+  const [state, action, pending] = useActionState(saveHeatAdjust, {});
+  return (
+    <form action={action} className="stack">
+      <label>Raise the easy ceiling by (bpm, 0 is off)<input name="bpm" type="number" min={0} max={15} step="1" defaultValue={v?.bpm ?? 0} /></label>
+      <div className="row nowrap">
+        <label className="grow">From<input name="from" type="date" defaultValue={v?.from ?? today} /></label>
+        <label className="grow">Until<input name="until" type="date" defaultValue={v?.until ?? ""} /></label>
+      </div>
+      {state?.error && <span className="bad small">{state.error}</span>}
+      {state?.ok && <span className="ok small">Saved. Debriefs for runs in these dates are judged against the raised ceiling.</span>}
+      <button className="btn primary self-start" disabled={pending}>Save</button>
+    </form>);
 }
 
 export function LoginForm() {

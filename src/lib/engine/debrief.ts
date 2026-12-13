@@ -9,7 +9,11 @@ export interface RunRow {
   decoupling: number | null; temp: number | null; vo2: number | null; analysis: Analysis | null;
   datetime?: string | null;   // local start, "YYYY-MM-DD HH:MM…"
   treadmill?: boolean;        // its km splits come from the watch, not the road: no drift or split judgement
+  sun?: boolean | null;       // set by hand: part of the run in direct sun (true), in shade or cloud (false); null: guessed from the clock
+  wind?: boolean | null;      // set by hand: a strong wind
 }
+/** A temporary raise of the easy ceiling while you adapt to the heat; the caller passes it only for runs inside its dates. */
+export interface Adjust { bpm: number; until: string }
 export interface Did { km: number; sec: number; pace: number; hr: number | null; cadence: number | null; decoupling: number | null; easyPart: boolean }
 export interface Check { label: string; asked: string; did: string; ok: boolean; word: string }
 export interface Line { text: string }
@@ -20,14 +24,17 @@ export const BPK_MIN_KM = 4;
 const EVEN = 3, FADE = 5, DC_OK = 5, DC_HIGH = 10, EFF = 2, CAD = 4;
 /** Beats per km and cadence both change with pace, so a run is compared only with runs within 10 % of its pace (my choice). */
 export const PACE_SIM = 0.10, PACE_MIN_RUNS = 3;
-export const HOT = 26, SUN_MIN = 20, SUN_FROM = 11, SUN_TO = 15, HEAT_SLACK = 5;
+export const HOT = 26, SUN_MIN = 20, SUN_FROM = 11, SUN_TO = 15, HEAT_SLACK = 5, WIND_SLACK = 3;
 
-/** Hot enough to lift heart rate: 26 °C or more, or 20 °C or more in the midday sun (any part of the run in 11:00–15:00). */
-export function heat(r: Pick<RunRow, "temp" | "sec" | "datetime">): "hot" | "sun" | null {
+/** Hot enough to lift heart rate: 26 °C or more, or 20 °C or more in the sun. The sun is the one you set by hand
+ *  (direct sun, or shade), else a guess: any part of the run in 11:00–15:00. */
+export function heat(r: Pick<RunRow, "temp" | "sec" | "datetime" | "sun">): "hot" | "sun" | null {
   if (r.temp == null) return null;
   if (r.temp >= HOT) return "hot";
+  if (r.temp < SUN_MIN || r.sun === false) return null;
+  if (r.sun === true) return "sun";
   const m = r.datetime?.match(/[ T](\d{2}):(\d{2})/);
-  if (!m || r.temp < SUN_MIN) return null;
+  if (!m) return null;
   const start = +m[1] + +m[2] / 60, end = start + r.sec / 3600;
   return start < SUN_TO && end > SUN_FROM ? "sun" : null;
 }
@@ -51,7 +58,8 @@ const median = (xs: number[]) => {
   return s[s.length >> 1];
 };
 
-export function debrief(r: RunRow, asked: Session | null, easyCeiling: number, recent: RunRow[]): Debrief {
+export function debrief(r: RunRow, asked: Session | null, baseCeiling: number, recent: RunRow[], adjust: Adjust | null = null): Debrief {
+  const easyCeiling = baseCeiling + (adjust?.bpm ?? 0);
   const d = did(r);
   const checks: Check[] = [];
   if (asked && asked.km) {
@@ -66,6 +74,7 @@ export function debrief(r: RunRow, asked: Session | null, easyCeiling: number, r
     checks.push({ label: "Effort", asked: `≤ ${easyCeiling} bpm`, did: `${d.hr} bpm`, ok, word: ok ? "easy, as asked" : "harder than asked" });
   }
   const keep: Line[] = [], change: Line[] = [], notes: Line[] = [];
+  if (adjust && adjust.bpm > 0) notes.push({ text: `Easy ceiling raised from ${baseCeiling} to ${easyCeiling} bpm: the heat adjustment you set, until ${adjust.until}.` });
   if (r.treadmill) notes.push({ text: "Treadmill run: indoors the watch can't measure pace km by km, so pacing, heart-rate drift, beats per km and cadence aren't judged." });
   const h = r.treadmill ? null : r.analysis?.easy?.halves;
   if (h && d.km >= BPK_MIN_KM) {
@@ -97,14 +106,20 @@ export function debrief(r: RunRow, asked: Session | null, easyCeiling: number, r
   if (d.cadence && cmed && Math.abs(d.cadence - cmed) >= CAD)
     (d.cadence > cmed ? keep : change).push({ text: `Cadence ${d.cadence} spm, ${d.cadence > cmed ? "higher" : "lower"} than your usual ${cmed} at this pace.` });
   const hot = heat(r);
-  if (hot) change.push({ text: hot === "hot"
-    ? `${r.temp}°C: warm enough to lift heart rate a few beats at the same pace.`
-    : `${r.temp}°C in the midday sun: hotter than the thermometer says, enough to lift heart rate a few beats at the same pace.` });
-  // a few beats over the ceiling in the heat is the heat, not a mistake: said plainly, not as a warning
+  // what the day added to heart rate, said first when it explains the run
+  const cond: Line[] = [];
+  if (hot) cond.push({ text: hot === "hot"
+    ? (r.sun ? `${r.temp}°C and direct sun: hotter than the thermometer says, enough to lift heart rate several beats at the same pace.`
+             : `${r.temp}°C: warm enough to lift heart rate a few beats at the same pace.`)
+    : `${r.temp}°C in the ${r.sun ? "direct" : "midday"} sun: hotter than the thermometer says, enough to lift heart rate a few beats at the same pace.` });
+  if (r.wind) cond.push({ text: "Strong wind: running into it costs heart rate at the same pace, so this run's pace and beats per km read worse than the effort was." });
+  // a few beats over the ceiling in the heat or wind is the day, not a mistake: said plainly, not as a warning
   const failed = checks.filter(c => !c.ok);
-  const heatOnly = !!hot && failed.length === 1 && failed[0].label === "Effort" && !!d.hr && d.hr - easyCeiling <= HEAT_SLACK;
-  if (heatOnly) change.unshift(...change.splice(change.findIndex(x => x.text.includes("°C")), 1));
-  const ok = failed.length === 0 || heatOnly;
-  const headline = !asked ? "Extra run" : heatOnly ? "A touch hard: the heat" : ok ? "As asked" : failed.map(c => c.word).join(" · ");
-  return { headline: headline[0].toUpperCase() + headline.slice(1), ok, neutral: heatOnly, did: d, checks, keep, change, notes, bpk: b, bpkMedian: med };
+  const slack = (hot ? HEAT_SLACK : 0) + (r.wind ? WIND_SLACK : 0);
+  const eased = slack > 0 && failed.length === 1 && failed[0].label === "Effort" && !!d.hr && d.hr - easyCeiling <= slack;
+  const cause = hot && r.wind ? "the heat and wind" : r.wind ? "the wind" : "the heat";
+  if (eased) change.unshift(...cond); else change.push(...cond);
+  const ok = failed.length === 0 || eased;
+  const headline = !asked ? "Extra run" : eased ? `A touch hard: ${cause}` : ok ? "As asked" : failed.map(c => c.word).join(" · ");
+  return { headline: headline[0].toUpperCase() + headline.slice(1), ok, neutral: eased, did: d, checks, keep, change, notes, bpk: b, bpkMedian: med };
 }
