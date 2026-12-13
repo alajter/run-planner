@@ -7,10 +7,14 @@ import { fmtPace } from "./zones";
 export interface RunRow {
   id: number; date: string; km: number; sec: number; hr: number | null; cadence: number | null;
   decoupling: number | null; temp: number | null; vo2: number | null; analysis: Analysis | null;
-  wind?: number | null;       // km/h at the start, from Runalyze's weather lookup (not measured on the run)
+  wind?: number | null;       // km/h at the start, from Runalyze's weather lookup (not measured on the run), or set by hand
+  windSet?: boolean;          // the wind above is the one set by hand on the run page
+  sun?: boolean | null;       // set by hand: part of the run in direct sun (true), in shade or cloud (false); null: guessed from the clock
   datetime?: string | null;   // local start, "YYYY-MM-DD HH:MM…"
   treadmill?: boolean;        // its km splits come from the watch, not the road: no drift or split judgement
 }
+/** A temporary raise of the easy ceiling while you adapt to the heat; the caller passes it only for runs inside its dates. */
+export interface Adjust { bpm: number; until: string }
 export interface Did { km: number; sec: number; pace: number; hr: number | null; cadence: number | null; decoupling: number | null; easyPart: boolean }
 export interface Check { label: string; asked: string; did: string; ok: boolean; word: string }
 export interface Line { text: string }
@@ -25,12 +29,15 @@ export const HOT = 26, SUN_MIN = 20, SUN_FROM = 11, SUN_TO = 15, HEAT_SLACK = 5;
 /** Windy enough to lift heart rate at the same pace: 20 km/h or more (my choice, untuned). */
 export const WINDY = 20;
 
-/** Hot enough to lift heart rate: 26 °C or more, or 20 °C or more in the midday sun (any part of the run in 11:00–15:00). */
-export function heat(r: Pick<RunRow, "temp" | "sec" | "datetime">): "hot" | "sun" | null {
+/** Hot enough to lift heart rate: 26 °C or more, or 20 °C or more in the sun. The sun is the one you set by hand
+ *  (direct sun, or shade), else a guess: any part of the run in 11:00–15:00. */
+export function heat(r: Pick<RunRow, "temp" | "sec" | "datetime" | "sun">): "hot" | "sun" | null {
   if (r.temp == null) return null;
   if (r.temp >= HOT) return "hot";
+  if (r.temp < SUN_MIN || r.sun === false) return null;
+  if (r.sun === true) return "sun";
   const m = r.datetime?.match(/[ T](\d{2}):(\d{2})/);
-  if (!m || r.temp < SUN_MIN) return null;
+  if (!m) return null;
   const start = +m[1] + +m[2] / 60, end = start + r.sec / 3600;
   return start < SUN_TO && end > SUN_FROM ? "sun" : null;
 }
@@ -59,7 +66,8 @@ const median = (xs: number[]) => {
   return s[s.length >> 1];
 };
 
-export function debrief(r: RunRow, asked: Session | null, easyCeiling: number, recent: RunRow[]): Debrief {
+export function debrief(r: RunRow, asked: Session | null, baseCeiling: number, recent: RunRow[], adjust: Adjust | null = null): Debrief {
+  const easyCeiling = baseCeiling + (adjust?.bpm ?? 0);
   const d = did(r);
   const checks: Check[] = [];
   if (asked && asked.km) {
@@ -74,6 +82,7 @@ export function debrief(r: RunRow, asked: Session | null, easyCeiling: number, r
     checks.push({ label: "Effort", asked: `≤ ${easyCeiling} bpm`, did: `${d.hr} bpm`, ok, word: ok ? "easy, as asked" : "harder than asked" });
   }
   const keep: Line[] = [], change: Line[] = [], notes: Line[] = [];
+  if (adjust && adjust.bpm > 0) notes.push({ text: `Easy ceiling raised from ${baseCeiling} to ${easyCeiling} bpm: the heat adjustment you set, until ${adjust.until}.` });
   if (r.treadmill) notes.push({ text: "Treadmill run: indoors the watch can't measure pace km by km, so pacing, heart-rate drift, beats per km and cadence aren't judged." });
   const h = r.treadmill ? null : r.analysis?.easy?.halves;
   if (h && d.km >= BPK_MIN_KM) {
@@ -107,12 +116,13 @@ export function debrief(r: RunRow, asked: Session | null, easyCeiling: number, r
   // the weather station reads outdoors: a treadmill run's room is unknown
   const hot = r.treadmill ? null : heat(r);
   if (hot) change.push({ text: hot === "hot"
-    ? `${r.temp}°C: warm enough to lift heart rate a few beats at the same pace.`
-    : `${r.temp}°C in the midday sun: hotter than the thermometer says, enough to lift heart rate a few beats at the same pace.` });
+    ? (r.sun ? `${r.temp}°C and direct sun: hotter than the thermometer says, enough to lift heart rate several beats at the same pace.`
+             : `${r.temp}°C: warm enough to lift heart rate a few beats at the same pace.`)
+    : `${r.temp}°C in the ${r.sun ? "direct" : "midday"} sun: hotter than the thermometer says, enough to lift heart rate a few beats at the same pace.` });
   // the weather service gives the wind where and when the run started, for the area and the hour: not the gusts
   // on the route, nor which way you ran into it
   const blow = windy(r);
-  if (blow) change.push({ text: `Wind ${Math.round(r.wind!)} km/h where you started (the area's forecast, not measured on the run): into it the same pace costs more, so heart rate runs a few beats higher. On a windy day run by heart rate and let the pace go.` });
+  if (blow) change.push({ text: `Wind ${Math.round(r.wind!)} km/h ${r.windSet ? "(set by you)" : "where you started (the area's forecast, not measured on the run)"}: into it the same pace costs more, so heart rate runs a few beats higher. On a windy day run by heart rate and let the pace go.` });
   // a few beats over the ceiling in the heat or the wind is the weather, not a mistake: said plainly, not as a warning
   const failed = checks.filter(c => !c.ok);
   const weatherOnly = !!(hot || blow) && failed.length === 1 && failed[0].label === "Effort" && !!d.hr && d.hr - easyCeiling <= HEAT_SLACK;

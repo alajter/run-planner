@@ -36,3 +36,22 @@ describe("analyze", () => {
     expect(a.easy!.km).toBeLessThan(run.km - 0.6);
   });
 });
+
+describe("route", () => {
+  it("has one position per 100 m step", () => {
+    const a = analyze(run.streams);
+    expect(a.route).toBeDefined();
+    expect(a.route!.length).toBe(a.series!.length);
+  });
+  it("is absent without GPS", () => {
+    const { latitude, longitude, ...noGps } = run.streams;
+    void latitude; void longitude;
+    expect(analyze(noGps).route).toBeUndefined();
+  });
+  it("holds the last position through a GPS dropout and ignores 0,0", () => {
+    const n = run.streams.distance.length;
+    const lat = run.streams.latitude.map((x: number, i: number) => (i > n / 3 && i < n / 2 ? null : i < 5 ? 0 : x));
+    const a = analyze({ ...run.streams, latitude: lat });
+    expect(a.route!.every(p => Number.isFinite(p[0]) && p[0] !== 0)).toBe(true);
+  });
+});

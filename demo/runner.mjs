@@ -88,7 +88,15 @@ function streamsFor(segments, rnd) {
   }
   distance.push(round(d / 1000, 5)); time.push(t);
   heart_rate.push(heart_rate[heart_rate.length - 1]); cadence.push(cadence[cadence.length - 1]);
-  return { distance, time, heart_rate, cadence };
+  // a made-up loop whose length is the run's: only its shape shows (the app draws no map), so the place is nowhere in particular.
+  // Deterministic in the distance alone: it draws nothing from rnd, so the rest of the demo data stays the same.
+  const L = d, R = L / (2 * Math.PI), lat0 = 0.1, lon0 = 0.1;
+  const at = m => {
+    const a = (2 * Math.PI * m) / L, r = R * (1 + 0.16 * Math.sin(2 * a + L / 900) + 0.07 * Math.sin(3 * a + 1));
+    return [lat0 + (r * Math.sin(a)) / 111320, lon0 + (r * Math.cos(a)) / 111320];
+  };
+  const pts = distance.map(km => at(km * 1000));
+  return { distance, time, heart_rate, cadence, latitude: pts.map(p => round(p[0], 5)), longitude: pts.map(p => round(p[1], 5)) };
 }
 
 function summarise(s) {

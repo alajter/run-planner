@@ -54,6 +54,9 @@ const COLUMNS: [string, string, string][] = [
   ["runs", "indoor", "INTEGER"],          // 1: recorded without GPS (a treadmill), from the sync
   ["runs", "treadmill_set", "INTEGER"],   // 1 or 0: set by hand on the run page, over the sync's guess
   ["runs", "wind", "REAL"],               // km/h at the start, from Runalyze's weather lookup
+  ["runs", "temp_set", "REAL"],           // °C set by hand on the run page, over Runalyze's (the sync rewrites temp, not this)
+  ["runs", "sun_set", "INTEGER"],         // 1 direct sun, 0 shade or cloud, null: guessed from the clock
+  ["runs", "wind_set", "REAL"],           // km/h set by hand on the run page, over the weather lookup's (the sync rewrites wind, not this)
 ];
 
 /** Create the tables and add any later columns: safe to run on any database, any number of times. */

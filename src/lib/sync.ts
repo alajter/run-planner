@@ -57,7 +57,7 @@ export async function sync(opts: { full?: boolean; analyzeLimit?: number } = {})
   for (const { id } of todo) {
     try {
       const det = await r.call<{ activity?: RDetail } & RDetail>("get_activity_details", {
-        activity_id: id, include_streams: true, stream_fields: ["distance", "time", "heart_rate", "cadence"], max_stream_points: 20000 });
+        activity_id: id, include_streams: true, stream_fields: ["distance", "time", "heart_rate", "cadence", "latitude", "longitude"], max_stream_points: 20000 });
       const a: RDetail = det.activity ?? det;
       const an = analyze(a.streams ?? {});
       const cad = a.cadence != null ? a.cadence * (a.cadence_display_factor || 1) : null;

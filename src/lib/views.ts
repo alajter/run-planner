@@ -7,7 +7,7 @@ import { plannedWeeks } from "./planned";
 import { readiness, restDays, type Baselined, type Night } from "./engine/readiness";
 import { step, trimpPerKm, type LoadState } from "./engine/load";
 import type { LoadInput } from "./engine/plan";
-import { bpk, debrief, did, type RunRow } from "./engine/debrief";
+import { bpk, debrief, did, type Adjust, type RunRow } from "./engine/debrief";
 import { fmtTime, hrZones, paceZones, parseTime, type Paces } from "./engine/zones";
 import type { Analysis } from "./analysis";
 import { racePlan, type Course } from "./engine/race";
@@ -15,8 +15,14 @@ import { trainingStatus } from "./engine/status";
 import type { RCalculations, RPrognosis } from "./runalyze";
 import { timeZone } from "./secrets";
 
-export interface Profile { lthr: number }
+/** heatAdjust: bpm added to the easy ceiling for runs dated from..until, while adapting to the heat (my choice, set by hand). */
+export interface HeatAdjust { bpm: number; from: string; until: string }
+export interface Profile { lthr: number; heatAdjust?: HeatAdjust | null }
 export const DEFAULT_PROFILE: Profile = { lthr: 171 };
+
+/** The adjustment for a run on this date, or none when the date is outside its window. */
+export const adjustFor = (p: Profile, date: string): Adjust | null =>
+  p.heatAdjust && p.heatAdjust.bpm > 0 && date >= p.heatAdjust.from && date <= p.heatAdjust.until ? { bpm: p.heatAdjust.bpm, until: p.heatAdjust.until } : null;
 
 export async function settings() {
   await timeZone();
@@ -28,14 +34,16 @@ export async function settings() {
 }
 
 type DbRun = Omit<RunRow, "analysis" | "treadmill"> & { analysis: string | null; title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null;
-  indoor: number | null; treadmill_set: number | null };
-// a treadmill run: set by hand on the run page, else recorded without GPS
-const toRun = ({ indoor, treadmill_set, ...r }: DbRun): RunRow & { title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null } =>
-  ({ ...r, treadmill: (treadmill_set ?? indoor) === 1, analysis: r.analysis ? (JSON.parse(r.analysis) as Analysis) : null });
+  indoor: number | null; treadmill_set: number | null; temp_set: number | null; sun_set: number | null; wind_set: number | null };
+// a treadmill run: set by hand on the run page, else recorded without GPS. The conditions set by hand (temperature,
+// sun, wind) win over Runalyze's start temperature, the weather lookup's wind and the clock's guess of the sun.
+const toRun = ({ indoor, treadmill_set, temp_set, sun_set, wind_set, ...r }: DbRun): RunRow & { title: string | null; datetime: string | null; hr_max: number | null; trimp: number | null } =>
+  ({ ...r, temp: temp_set ?? r.temp, wind: wind_set ?? r.wind, windSet: wind_set != null, sun: sun_set == null ? null : sun_set === 1,
+     treadmill: (treadmill_set ?? indoor) === 1, analysis: r.analysis ? (JSON.parse(r.analysis) as Analysis) : null });
 
 export async function runs(from?: string) {
   const rows = await all<DbRun>(
-    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, analysis FROM runs
+    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, analysis FROM runs
      WHERE ignored=0 ${from ? "AND date>=?" : ""} ORDER BY date DESC, datetime DESC`, from ? [from] : []);
   return rows.map(toRun);
 }
@@ -227,7 +235,7 @@ export async function todayView() {
     let st: LoadState = { ctl: 0, atl: 0 };
     for (let d = days[0]; d && d <= t; d = addDays(d, 1)) st = step(st, load.daily.get(d) ?? 0);
     const rest = restDays(st.ctl, st.atl);
-    after = { asked, debrief: debrief(latest, asked, hrZones(profile.lthr).easyCeiling, recent), restDays: rest,
+    after = { asked, debrief: debrief(latest, asked, hrZones(profile.lthr).easyCeiling, recent, adjustFor(profile, latest.date)), restDays: rest,
               nextIn: next ? daysBetween(t, next.date) : null };
   }
   return {
@@ -266,7 +274,7 @@ export async function runsByWeek(showAllEarlier = false) {
   const row = (r: (typeof all)[number]) => {
     const asked = askedFor.get(r.id) ?? null;
     const recent = all.filter(x => x.date < r.date && x.date >= addDays(r.date, -42) && x.km >= 4);
-    const d = debrief(r, asked, ceiling, recent);
+    const d = debrief(r, asked, ceiling, recent, adjustFor(profile, r.date));
     return { id: r.id, date: r.date, title: r.title, km: r.km, did: did(r), bpk: bpk(r), strides: r.analysis?.strides?.n ?? 0,
       asked: asked ? { kind: asked.kind, km: asked.km } : null, verdict: d.headline, ok: d.ok || d.neutral, bpkMedian: d.bpkMedian };
   };
@@ -280,7 +288,7 @@ export async function runsByWeek(showAllEarlier = false) {
 
 export async function runView(id: number) {
   const { plan: s, profile } = await settings();
-  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, analysis, ignored FROM runs WHERE id=?`, [id]);
+  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, analysis, ignored FROM runs WHERE id=?`, [id]);
   if (!r) return null;
   const run = toRun(r);
   const weeks = await plannedWeeks(s, await runs(addDays(s.blockStart, -35)), today(), await loadInput(today()));
@@ -288,7 +296,8 @@ export async function runView(id: number) {
   const asked = weeks.flatMap(w => matchWeek(w, by, today())).find(x => x.ran?.id === run.id || (!x.ran && x.date === run.date)) ?? null;
   const recent = (await runs(addDays(run.date, -42))).filter(x => x.date < run.date && x.km >= 4);
   const ceiling = hrZones(profile.lthr).easyCeiling;
-  return { run, asked, debrief: debrief(run, asked, ceiling, recent), easyCeiling: ceiling, ignored: !!r.ignored,
+  return { run, asked, debrief: debrief(run, asked, ceiling, recent, adjustFor(profile, run.date)), easyCeiling: ceiling, ignored: !!r.ignored,
+    recordedTemp: r.temp, recordedWind: r.wind, conditions: { temp: r.temp_set, sun: r.sun_set, wind: r.wind_set },
     treadmill: run.treadmill ?? false, treadmillAuto: r.treadmill_set == null && r.indoor === 1, ...traces(run.analysis) };
 }
 

@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { runView } from "@/lib/views";
 import { fmtPace, fmtTime } from "@/lib/engine/zones";
 import { dateShort, dow, KIND } from "../../ui";
-import { IgnoreButton, TreadmillButton } from "../../client";
-import { Trace } from "../../charts";
+import { ConditionsForm, IgnoreButton, TreadmillButton } from "../../client";
+import { Route, Trace } from "../../charts";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,11 @@ export default async function Run({ params }: { params: Promise<{ id: string }> 
         {(r.vo2 || (!v.treadmill && d.did.decoupling != null)) && <span className="small muted num">{r.vo2 ? `VO₂max ${r.vo2.toFixed(1)}` : ""}{r.vo2 && !v.treadmill && d.did.decoupling != null ? " · " : ""}{!v.treadmill && d.did.decoupling != null ? `HR drift ${d.did.decoupling} %` : ""}</span>}
       </section>
 
+      {r.analysis?.route && !v.treadmill && <section className="card stack">
+        <div className="between"><h2 className="flush">Route</h2><span className="small muted">● start · ○ finish</span></div>
+        <Route pts={r.analysis.route} />
+      </section>}
+
       {v.trace.length >= 3 && <section className="card stack">
         <div className="between"><h2 className="flush">Over the run</h2>{v.cut != null && <span className="small muted">shaded: strides</span>}</div>
         <Trace label="Pace /km" pts={v.trace.map(p => ({ x: p.x, y: p.pace }))} cut={v.cut} fmt={fmtPace} invert minSpan={90} />
@@ -62,6 +67,14 @@ export default async function Run({ params }: { params: Promise<{ id: string }> 
             <td>{x.hr ?? "—"}</td><td>{x.bpk ?? "—"}</td><td>{x.cadence ?? "—"}</td></tr>)}</tbody>
         </table>
         {v.cut != null && <span className="small muted">·st: the km holds strides, so its pace and beats aren&apos;t easy running.</span>}
+      </details>}
+
+      {!v.treadmill && <details className="card">
+        <summary className="small">Conditions: temperature, sun, wind ›</summary>
+        <div className="mt-3">
+          <ConditionsForm key={`${r.id}:${v.conditions.temp}:${v.conditions.sun}:${v.conditions.wind}`} id={r.id} temp={v.conditions.temp} recordedTemp={v.recordedTemp}
+            sun={v.conditions.sun} wind={v.conditions.wind} recordedWind={v.recordedWind ?? null} />
+        </div>
       </details>}
 
       <div className="row quiet-actions"><TreadmillButton id={r.id} treadmill={v.treadmill} /><IgnoreButton id={r.id} ignored={v.ignored} /></div>

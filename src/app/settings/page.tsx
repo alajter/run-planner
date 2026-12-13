@@ -2,9 +2,11 @@ import { settings } from "@/lib/views";
 import { dbTarget } from "@/lib/db";
 import { lastSync } from "@/lib/sync";
 import { passphraseSource, runalyzeToken, timeZone, type Source } from "@/lib/secrets";
-import { PassphraseForm, SettingsForm, TimeZoneForm, TokenForm } from "../client";
+import { HeatAdjustForm, PassphraseForm, SettingsForm, TimeZoneForm, TokenForm } from "../client";
 import { logout } from "../actions";
 import { dateShort } from "../ui";
+import { today } from "@/lib/dates";
+import { hrZones } from "@/lib/engine/zones";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,13 @@ export default async function Settings() {
         <summary><b>Race and training</b><span className="small muted">{plan.race.label} · {dateShort(plan.race.date)} · {plan.race.target} · LTHR {profile.lthr}{plan.rules === "conservative" ? " · conservative" : ""}</span></summary>
         <div className="mt-3"><SettingsForm v={{ label: plan.race.label, date: plan.race.date, km: plan.race.km, target: plan.race.target,
           longMaxKm: plan.longMaxKm, volumeHoldKm: plan.volumeHoldKm, lthr: profile.lthr,
-          blockStart: plan.blockStart, weekStartDow: plan.weekStartDow, longRunDow: plan.longRunDow ?? plan.weekStartDow, rules: plan.rules ?? "generic" }} /></div>
+          blockStart: plan.blockStart, weekStartDow: plan.weekStartDow, longRunDow: plan.longRunDow ?? plan.weekStartDow, rules: plan.rules ?? "generic" }} />
+          <div className="stack mt-3">
+            <h2 className="flush">Heat adjustment{profile.heatAdjust ? ` · +${profile.heatAdjust.bpm} bpm until ${dateShort(profile.heatAdjust.until)}` : ""}</h2>
+            <span className="small muted">Adapting to a hotter place takes a week or two. Raise the easy ceiling (now {hrZones(profile.lthr).easyCeiling} bpm) for runs in these dates, so
+              the debrief doesn&apos;t call heat-lifted heart rate a mistake. Yours to pick: there is no published figure.</span>
+            <HeatAdjustForm v={profile.heatAdjust ?? null} today={today()} />
+          </div></div>
       </details>
 
       <details className="card group">
