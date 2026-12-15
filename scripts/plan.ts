@@ -6,7 +6,7 @@ import { addDays, today } from "../src/lib/dates";
 import { loadInput } from "../src/lib/views";
 (async () => {
   const t = process.argv[2] || today();
-  const runs = await all<{ date: string; km: number }>("SELECT date, km FROM runs WHERE ignored=0");
+  const runs = await all<{ date: string; km: number }>("SELECT date, COALESCE(km_set, km) AS km FROM runs WHERE ignored=0");
   const load = await loadInput(t);
   let s: LoadState = { ctl: 0, atl: 0 };
   const first = [...load.daily.keys()].sort()[0];

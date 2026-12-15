@@ -57,6 +57,8 @@ const COLUMNS: [string, string, string][] = [
   ["runs", "temp_set", "REAL"],           // °C set by hand on the run page, over Runalyze's (the sync rewrites temp, not this)
   ["runs", "sun_set", "INTEGER"],         // 1 direct sun, 0 shade or cloud, null: guessed from the clock
   ["runs", "place", "TEXT"],              // the route name Runalyze gives (the neighbourhood), read with the run's streams
+  ["runs", "km_set", "REAL"],             // distance and time set by hand over the recorded ones (a watch paused while running); the sync never writes these
+  ["runs", "sec_set", "INTEGER"],
   ["runs", "wind_set", "REAL"],           // km/h set by hand on the run page, over the weather lookup's (the sync rewrites wind, not this)
 ];
 
