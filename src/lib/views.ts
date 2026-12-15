@@ -44,7 +44,7 @@ const toRun = ({ indoor, treadmill_set, temp_set, sun_set, wind_set, ...r }: DbR
 
 export async function runs(from?: string) {
   const rows = await all<DbRun>(
-    `SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, place, analysis FROM runs
+    `SELECT id, date, datetime, title, COALESCE(km_set, km) AS km, COALESCE(sec_set, sec) AS sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, place, analysis FROM runs
      WHERE ignored=0 ${from ? "AND date>=?" : ""} ORDER BY date DESC, datetime DESC`, from ? [from] : []);
   return rows.map(toRun);
 }
@@ -63,7 +63,7 @@ export function racePrediction(p: RPrognosis | null, km: number): number | null 
 
 /** Daily TRIMP, all sports (a run not yet analysed is costed from its km), and TRIMP per easy km. */
 export async function loadInput(t: string): Promise<LoadInput> {
-  const rs = await all<{ date: string; km: number; trimp: number | null }>("SELECT date, km, trimp FROM runs WHERE ignored=0");
+  const rs = await all<{ date: string; km: number; trimp: number | null }>("SELECT date, COALESCE(km_set, km) AS km, trimp FROM runs WHERE ignored=0");
   const perKm = trimpPerKm(rs.filter(r => r.date >= addDays(t, -42)));
   const others = await all<{ date: string; trimp: number }>("SELECT date, trimp FROM loads WHERE trimp IS NOT NULL");
   const daily = new Map<string, number>();
@@ -290,7 +290,7 @@ export async function runsByWeek(showAllEarlier = false) {
 
 export async function runView(id: number) {
   const { plan: s, profile } = await settings();
-  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, km, sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, place, analysis, ignored FROM runs WHERE id=?`, [id]);
+  const r = await one<DbRun & { ignored: number }>(`SELECT id, date, datetime, title, COALESCE(km_set, km) AS km, COALESCE(sec_set, sec) AS sec, hr, hr_max, trimp, cadence, decoupling, temp, wind, vo2, indoor, treadmill_set, temp_set, sun_set, wind_set, place, analysis, ignored FROM runs WHERE id=?`, [id]);
   if (!r) return null;
   const run = toRun(r);
   const weeks = await plannedWeeks(s, await runs(addDays(s.blockStart, -35)), today(), await loadInput(today()));
@@ -370,7 +370,7 @@ export async function raceView(by: "goal" | "predicted") {
   const target = by === "predicted" && predicted ? predicted : goal ?? predicted ?? 7200;
   // runs long enough to have been this race, outdoors: one can lend its hills to the plan
   const candidates = await all<{ id: number; date: string; title: string | null; km: number }>(
-    `SELECT id, date, title, km FROM runs WHERE ignored=0 AND km >= ? AND COALESCE(treadmill_set, indoor, 0) = 0 ORDER BY date DESC LIMIT 12`,
+    `SELECT id, date, title, COALESCE(km_set, km) AS km FROM runs WHERE ignored=0 AND COALESCE(km_set, km) >= ? AND COALESCE(treadmill_set, indoor, 0) = 0 ORDER BY date DESC LIMIT 12`,
     [Math.round(s.race.km * 0.8 * 10) / 10]);
   return {
     today: t, race: s.race, days: daysBetween(t, s.race.date), lthr: profile.lthr, raceDay: rd, by: target === goal ? "goal" as const : "predicted" as const,
