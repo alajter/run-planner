@@ -36,6 +36,13 @@ describe("buildPlan", () => {
     }
   });
 
+  it("skips a down week named in noDown, and lays it as a building week", () => {
+    const down = plan.find(w => w.down)!;
+    const skipped = buildPlan({ ...settings, noDown: [down.start] }, history, TODAY).find(w => w.start === down.start)!;
+    expect(skipped.down).toBe(false);
+    expect(skipped.longKm).toBeGreaterThan(down.longKm);
+  });
+
   it("makes every 4th Base and Build week a down week, with no strides", () => {
     const downs = plan.filter(w => w.down);
     expect(downs.length).toBeGreaterThanOrEqual(2);

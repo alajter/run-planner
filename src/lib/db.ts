@@ -46,6 +46,8 @@ const SCHEMA = [
   // the plan as built: one row per day
   `CREATE TABLE IF NOT EXISTS plan (date TEXT PRIMARY KEY, kind TEXT NOT NULL, km REAL, strides INTEGER NOT NULL DEFAULT 0,
      note TEXT, week TEXT NOT NULL, built_at TEXT NOT NULL)`,
+  // the plan changed by hand: one row per day, over the engine's session (and over a frozen one). kind 'rest' removes the day's session.
+  `CREATE TABLE IF NOT EXISTS plan_edit (date TEXT PRIMARY KEY, kind TEXT NOT NULL, km REAL, strides INTEGER NOT NULL DEFAULT 0, note TEXT)`,
   `CREATE TABLE IF NOT EXISTS sync_log (at TEXT PRIMARY KEY, ok INTEGER NOT NULL, summary TEXT)`,
 ];
 

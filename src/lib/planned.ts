@@ -33,14 +33,24 @@ export async function plannedWeeks(s: PlanSettings, runs: RunDay[], t: string, l
   }
   const stored = new Map<string, Row[]>();
   for (const r of [...rows, ...fresh]) { const k = weekOf(r.date); if (k) stored.set(k, [...(stored.get(k) ?? []), r]); }
+  // the days changed by hand win over the frozen and the engine's: a session moved, added or taken off
+  const edits = await all<Row>("SELECT date, kind, km, strides, note, '' AS week FROM plan_edit ORDER BY date");
+  const edited = (w: Week, sessions: Session[]): Session[] => {
+    const mine = edits.filter(e => e.date >= w.start && e.date <= addDays(w.start, 6));
+    if (!mine.length) return sessions;
+    const gone = new Set(mine.map(e => e.date));
+    return [...sessions.filter(x => !gone.has(x.date)),
+      ...mine.filter(e => e.kind !== "rest").map(e => ({ date: e.date, kind: e.kind, km: e.km, strides: !!e.strides, ...(e.note ? { note: e.note } : {}) }))]
+      .sort((a, b) => a.date.localeCompare(b.date));
+  };
   // each week: the frozen days, then the engine's days still ahead
   return weeks.map(w => {
     const kept = stored.get(w.start);
-    if (!kept) return w;
-    const asked: Session[] = kept
+    if (!kept && !edits.some(e => e.date >= w.start && e.date <= addDays(w.start, 6))) return w;
+    const asked: Session[] = (kept ?? [])
       .map(r => ({ date: r.date, kind: r.kind, km: r.km, strides: !!r.strides, ...(r.note ? { note: r.note } : {}) }));
     const ahead = w.sessions.filter(x => x.date > t);
-    const sessions = [...asked, ...ahead].sort((a, b) => a.date.localeCompare(b.date));
+    const sessions = edited(w, kept ? [...asked, ...ahead] : w.sessions);
     const km = Math.round(sessions.reduce((a, x) => a + x.km, 0) * 10) / 10;
     const longKm = Math.max(0, ...sessions.filter(x => x.kind === "long").map(x => x.km));
     const long = longKm || w.longKm;
