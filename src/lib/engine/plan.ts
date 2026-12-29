@@ -17,6 +17,7 @@ export interface PlanSettings {
   fourthRunAtLongKm: number;   // a 4th run joins once the long run has reached this
   minRunKm: number;
   rules?: RuleSet;             // which rules size the weeks (generic when unset)
+  noDown?: string[];           // week starts whose down week is skipped: a week that follows a forced break needs no rest
 }
 /** generic: the rules below, from published sources where there are any. conservative: slower to build,
  *  quicker to trim, a longer taper, for a runner coming back from an injury. */
@@ -152,7 +153,7 @@ export function buildPlan(s: PlanSettings, runs: RunDay[], today: string, load?:
       : n <= ph.base + ph.build ? ["Build", n - ph.base] as const
       : n <= ph.base + ph.build + ph.peak ? ["Peak", n - ph.base - ph.build] as const
       : ["Taper", n - ph.base - ph.build - ph.peak] as const;
-    const down = (phase === "Base" || phase === "Build") && pw % R.downEvery === 0;
+    const down = (phase === "Base" || phase === "Build") && pw % R.downEvery === 0 && !s.noDown?.includes(start);
     const t4km = Math.max(...histKm.slice(-4)), t4long = Math.max(...histLong.slice(-4));
     const runsN = t4long >= s.fourthRunAtLongKm - 0.05 ? 4 : 3;
     const share = runsN === 4 ? R.longShare4 : R.longShare3;
